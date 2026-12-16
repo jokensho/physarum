@@ -1,0 +1,1940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Physarum: a slime mould simulation</title>
+<!-- A single file on purpose: markup, GLSL shaders and JS together, so it still
+     opens straight from disk with no server and no toolchain. -->
+<style>
+  :root{
+    --panel-bg:#0f1512;
+    --panel-fg:#dce8de;
+    --accent:#5fe0a0;
+    --accent2:#e0955f;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Iowan Old Style','Georgia',serif;
+    background:#05070a;
+    color:var(--panel-fg);
+    display:flex;
+    height:100vh;
+    overflow:hidden;
+  }
+  #panel{
+    width:300px;
+    min-width:300px;
+    background:var(--panel-bg);
+    padding:16px 15px;
+    overflow-y:auto;
+    border-right:2px solid var(--accent);
+  }
+  #panel h1{
+    font-size:16px;
+    margin:0 0 3px;
+    letter-spacing:0.4px;
+    color:var(--accent);
+  }
+  #panel .sub{
+    font-size:10.5px;
+    opacity:0.6;
+    margin-bottom:14px;
+    line-height:1.4;
+  }
+  .field{ margin-bottom:12px; }
+  .field label{
+    display:flex;
+    justify-content:space-between;
+    font-size:11.5px;
+    margin-bottom:4px;
+    opacity:0.9;
+  }
+  .field label span.val{ color:var(--accent); font-weight:bold; }
+  input[type=range]{ width:100%; accent-color:var(--accent); }
+  select{
+    width:100%;
+    padding:6px 8px;
+    background:#182119;
+    color:var(--panel-fg);
+    border:1px solid #35473c;
+    border-radius:4px;
+    font-family:inherit;
+    font-size:12px;
+  }
+  .row{ display:flex; gap:6px; }
+  .row > *{flex:1;}
+  .sectionLabel{
+    font-size:10.5px;
+    text-transform:uppercase;
+    letter-spacing:0.8px;
+    opacity:0.55;
+    margin:16px 0 8px;
+    border-top:1px solid #263229;
+    padding-top:12px;
+  }
+  button{
+    cursor:pointer;
+    border:none;
+    border-radius:5px;
+    padding:8px 8px;
+    font-family:inherit;
+    font-size:11.5px;
+    font-weight:bold;
+    letter-spacing:0.2px;
+  }
+  .presetBtn{ background:#182119; color:var(--panel-fg); border:1px solid #35473c; padding:7px 6px; }
+  .presetBtn.active{ background:var(--accent); color:#0a1410; border-color:var(--accent); }
+  #exportBtn{ background:var(--accent); color:#0a1410; width:100%; margin-top:4px; padding:10px; }
+  #resetBtn{ background:var(--accent2); color:#241207; width:100%; margin-top:6px; padding:9px; }
+  button:hover{ filter:brightness(1.1); }
+  #stats{
+    font-size:10.5px;
+    opacity:0.5;
+    margin-top:14px;
+    line-height:1.5;
+    border-top:1px solid #263229;
+    padding-top:10px;
+  }
+  #canvasWrap{ flex:1; position:relative; }
+  canvas{ display:block; width:100%; height:100%; }
+  #glError{
+    position:absolute; inset:0; display:none;
+    align-items:center; justify-content:center;
+    background:#05070a; color:#e08080; font-size:14px;
+    padding:40px; text-align:center; line-height:1.6;
+  }
+  .hint{
+    display:none;
+    font-size:10px;
+    opacity:0.6;
+    line-height:1.35;
+    margin:-2px 0 6px;
+  }
+  .alwaysHint{
+    font-size:10px;
+    opacity:0.6;
+    line-height:1.35;
+    margin:-2px 0 10px;
+  }
+  .toggleField{ display:flex; align-items:center; gap:6px; margin-bottom:10px; font-size:11.5px; }
+  .toggleField input{ width:auto; }
+  #pauseBtn.active{ background:var(--accent2); color:#241207; }
+  [hidden]{ display:none !important; }
+  #intro h1{ font-size:20px; }
+  #intro .tagline{ font-size:12.5px; line-height:1.45; margin:0 0 14px; opacity:0.85; }
+  #simpleControls .field label{ font-size:12.5px; }
+  #simpleControls .alwaysHint{ margin:2px 0 0; }
+  input[type=range]{ height:26px; }
+  .actionRow{ margin-top:14px; }
+  .actionRow button{ width:100%; margin:0; padding:10px 8px; min-height:44px; border:1px solid transparent; }
+  #advancedToggle{ background:#182119; color:var(--panel-fg); border:1px solid #35473c; }
+  #advancedToggle:focus-visible, #resetBtn:focus-visible, #pauseBtn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  #advanced{ margin-top:6px; }
+  #pauseBtn{
+    position:absolute; top:12px; right:12px; z-index:2; width:auto; margin:0;
+    padding:10px 16px; min-width:84px; min-height:44px;
+    background:rgba(15,21,18,0.82); color:var(--panel-fg); border:1px solid #35473c;
+  }
+  #pauseBtn.active{ background:var(--accent2); color:#241207; border-color:var(--accent2); }
+  @media (max-width:720px){
+    body{ flex-direction:column; height:100vh; height:100dvh; }
+    #canvasWrap{ order:1; flex:1; min-height:0; }
+    input[type=range]{ height:32px; }
+    #panel{ order:2; width:100%; min-width:0; flex:none; height:50vh; height:50dvh;
+            border-right:none; border-top:2px solid var(--accent); padding:12px 14px; }
+    #intro h1{ font-size:17px; margin-bottom:2px; }
+    #intro .tagline{ font-size:12px; margin-bottom:8px; }
+    .field{ margin-bottom:8px; }
+  }
+  #presetSelect{ margin-bottom:6px; }
+  #presetName{
+    width:100%; padding:6px 8px; margin-bottom:6px;
+    background:#182119; color:var(--panel-fg); border:1px solid #35473c; border-radius:4px;
+    font-family:inherit; font-size:12px;
+  }
+</style>
+</head>
+<body>
+
+<div id="panel">
+  <header id="intro">
+    <h1>Physarum</h1>
+    <p class="tagline">Thousands of tiny agents leave glowing trails and steer toward each other's, and a vein network grows with no plan.</p>
+  </header>
+
+  <div id="simpleControls">
+    <div class="field">
+      <label for="sensorDist">Sensor distance <span class="val" id="v_sensorDist"></span></label>
+      <input type="range" id="sensorDist" min="2" max="60" step="1" value="12">
+      <div class="alwaysHint">How far ahead each agent looks for trail. Short gives a fine mesh, long gives a coarse one.</div>
+    </div>
+    <div class="field">
+      <label for="decay">Decay rate <span class="val" id="v_decay"></span></label>
+      <input type="range" id="decay" min="0" max="15" step="0.1" value="3.5">
+      <div class="alwaysHint">How fast trails fade. Slow fade builds a dense, bright network; fast fade leaves a faint, sparse one.</div>
+    </div>
+    <div class="field">
+      <label for="diffuse">Diffuse amount <span class="val" id="v_diffuse"></span></label>
+      <input type="range" id="diffuse" min="0" max="100" step="1" value="55">
+      <div class="alwaysHint">How much trails blur into their neighbours. Low gives thin sharp veins, high gives a soft web.</div>
+    </div>
+  </div>
+
+  <div class="row actionRow">
+    <button id="resetBtn" type="button">Reset</button>
+    <button id="advancedToggle" type="button" aria-expanded="false" aria-controls="advanced">Advanced</button>
+  </div>
+  <div class="row actionRow outputRow">
+    <button id="exportBtn" type="button">Save image</button>
+  </div>
+  <div class="row actionRow outputRow">
+    <button id="captureStartBtn" type="button">Start capture</button>
+    <button id="captureStopBtn" type="button" disabled>Stop capture</button>
+  </div>
+
+  <div id="advanced" hidden>
+  <div class="toggleField"><input type="checkbox" id="explainToggle"><label for="explainToggle">Explain parameters</label></div>
+  <div class="alwaysHint">Sensor distance, Decay rate and Diffuse amount stay at the top of the panel. Reset starts the agents over; it does not change any setting.</div>
+
+  <div class="sectionLabel">Look</div>
+
+  <div class="field">
+    <label>Mode preset</label>
+    <div class="row">
+      <button class="presetBtn modeBtn active" id="modeClassic" data-mode="classic">Classic veins</button>
+      <button class="presetBtn modeBtn" id="modeFirefly" data-mode="firefly">Firefly glow</button>
+    </div>
+  </div>
+
+  <div class="sectionLabel">Sensing &amp; motion</div>
+
+  <div class="field">
+    <label>Sensor angle <span class="val" id="v_sensorAngle"></span></label>
+    <input type="range" id="sensorAngle" min="5" max="120" step="1" value="35">
+    <div class="hint">Angle off straight-ahead for the two side sensors. Wide angles turn faster toward nearby trail; narrow angles favor long straight runs.</div>
+  </div>
+  <div class="field">
+    <label>Turn rate <span class="val" id="v_turnRate"></span></label>
+    <input type="range" id="turnRate" min="1" max="60" step="1" value="18">
+    <div class="hint">How sharply an agent turns toward whichever sensor sees the strongest trail.</div>
+  </div>
+  <div class="field">
+    <label>Speed <span class="val" id="v_speed"></span></label>
+    <input type="range" id="speed" min="0.2" max="4" step="0.1" value="1.2">
+    <div class="hint">Distance moved forward each simulation step.</div>
+  </div>
+  <div class="field">
+    <label>Jitter <span class="val" id="v_jitter"></span></label>
+    <input type="range" id="jitter" min="0" max="60" step="1" value="4">
+    <div class="hint">Random wobble added to every turn. Breaks perfect symmetry; too much and agents stop following trail at all.</div>
+  </div>
+
+  <div class="sectionLabel">Trail field</div>
+
+  <div class="field">
+    <label>Deposit amount <span class="val" id="v_deposit"></span></label>
+    <input type="range" id="deposit" min="1" max="100" step="1" value="28">
+    <div class="hint">How much trail each agent leaves behind at its new position every step.</div>
+  </div>
+  <div class="field">
+    <label>Point size <span class="val" id="v_pointSize"></span></label>
+    <input type="range" id="pointSize" min="0.6" max="5" step="0.1" value="1.4">
+    <div class="hint">On-screen size of the glowing dot each agent deposits, before decay/diffuse blur it further.</div>
+  </div>
+
+  <div class="sectionLabel">Population</div>
+
+  <div class="field">
+    <label>Agent count <span class="val" id="v_agentCount"></span></label>
+    <input type="range" id="agentCount" min="1" max="9" step="1" value="6">
+    <div class="hint">How many agents are simulated. More agents = denser networks and heavier GPU load, not more "intelligence". The per-agent rule never changes.</div>
+  </div>
+  <div class="field">
+    <label>Starting distribution</label>
+    <div class="row">
+      <button class="presetBtn active" data-preset="scatter">Scatter</button>
+      <button class="presetBtn" data-preset="ring">Ring</button>
+      <button class="presetBtn" data-preset="grid">Grid</button>
+    </div>
+  </div>
+
+  <div class="sectionLabel">Species</div>
+  <div class="toggleField"><input type="checkbox" id="multiSpeciesToggle"><label for="multiSpeciesToggle">Multi-species (two trail channels)</label></div>
+  <div class="alwaysHint">Off by default, so every existing preset renders exactly as before. On, agents split into two channel-tagged groups that sense and deposit mostly their own trail, giving competing or cooperating colony patterns instead of one merged network.</div>
+  <div class="field">
+    <label>Species ratio <span class="val" id="v_speciesRatio"></span></label>
+    <input type="range" id="speciesRatio" min="0" max="100" step="1" value="50">
+    <div class="hint">Share of agents in species B versus species A, set at reseed.</div>
+  </div>
+  <div class="field">
+    <label>Species mix <span class="val" id="v_speciesMix"></span></label>
+    <input type="range" id="speciesMix" min="0" max="100" step="1" value="0">
+    <div class="hint">0 keeps each species sensing and depositing only its own channel (segregated colonies). Higher values blend in the other channel too, toward one shared field (cooperating).</div>
+  </div>
+
+  <div class="sectionLabel">Appearance</div>
+
+  <div class="field">
+    <label>Palette</label>
+    <select id="palette">
+      <option value="0">Bioluminescent (cyan/magenta)</option>
+      <option value="1" selected>Ember (black/orange/white)</option>
+      <option value="2">Ink (indigo monochrome)</option>
+      <option value="3">Toxic (black/green/yellow)</option>
+      <option value="4">Bone (grey/white)</option>
+      <option value="5">Firefly (amber glow)</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label><input type="checkbox" id="posterize" style="width:auto; margin-right:6px;">Posterize (flat color regions)</label>
+  </div>
+  <div class="field">
+    <label>Bands <span class="val" id="v_bands"></span></label>
+    <input type="range" id="bands" min="2" max="10" step="1" value="5">
+    <div class="hint">Number of flat color steps used when posterize is on, instead of a smooth gradient.</div>
+  </div>
+
+  <div id="solarizeSlot"></div>
+
+  <div class="sectionLabel">Time of day</div>
+  <div class="toggleField"><input type="checkbox" id="seasonsToggle"><label for="seasonsToggle">Seasons (the look tracks the hour)</label></div>
+  <div class="alwaysHint">A far slower drift than the chance mode below, and a deliberate one rather than a random one. Palette, exposure, the ground's own light and a warm/cool tint interpolate across a whole day. While it is on it overrides the palette choice above.</div>
+  <div class="field">
+    <label>Clock <span class="val" id="v_hour"></span></label>
+    <input type="range" id="hour" min="0" max="23.95" step="0.05" value="21">
+    <div class="hint">Scrub a whole day in a couple of seconds. This is the point of exposing the clock as a parameter: an effect that takes hours to show itself is otherwise untestable.</div>
+  </div>
+  <div class="field">
+    <label>Clock source</label>
+    <select id="seasonMode">
+      <option value="scrub" selected>Scrub (this slider)</option>
+      <option value="cycle">Cycle (a whole day, fast)</option>
+      <option value="clock">Follow the system clock</option>
+    </select>
+    <div class="hint">Scrub for tuning, Cycle to watch the transitions run, system clock for the always-on ambient case this was built for.</div>
+  </div>
+  <div class="field">
+    <label>Day length <span class="val" id="v_cycleSeconds"></span></label>
+    <input type="range" id="cycleSeconds" min="10" max="600" step="5" value="60">
+    <div class="hint">Real seconds standing in for 24 hours, in Cycle mode only.</div>
+  </div>
+  <div class="toggleField"><input type="checkbox" id="structureToggle" checked><label for="structureToggle">Structure follows the hour too</label></div>
+  <div class="alwaysHint">Also drives decay and diffuse from one "restless" curve: the network churns at midday and settles to tight, long-lived veins overnight. Like the chance mode, this moves the real sliders, so they stay wherever the hour left them when it is switched off.</div>
+
+  <div class="sectionLabel">Playback &amp; chance</div>
+  <div class="toggleField"><input type="checkbox" id="driftToggle"><label for="driftToggle">Drift (parameters wander on their own)</label></div>
+  <div class="alwaysHint">Removes the conscious editor: sensing, motion, and trail parameters slowly wander within sane bounds on their own instead of staying exactly where you set them. See the AI-as-surrealist note for the idea this borrows from.</div>
+
+  <div class="sectionLabel">Presets</div>
+  <input type="text" id="presetName" placeholder="Preset name">
+  <div class="row">
+    <button id="presetSaveBtn" class="presetBtn">Save</button>
+    <button id="presetDeleteBtn" class="presetBtn">Delete</button>
+  </div>
+  <select id="presetSelect"><option value="">Saved presets</option></select>
+  <div class="row">
+    <button id="presetLoadBtn" class="presetBtn">Load</button>
+  </div>
+  <div class="row">
+    <button id="presetExportBtn" class="presetBtn">Export JSON</button>
+    <button id="presetImportBtn" class="presetBtn">Import JSON</button>
+  </div>
+  <input type="file" id="presetImportFile" accept="application/json" style="display:none;">
+
+  <div class="sectionLabel">Output</div>
+  <button id="daySheetBtn">Day in one image (PNG)</button>
+  <div class="alwaysHint">Save image, Start capture and Stop capture are in the main controls. Capture records the canvas straight out of the tab into a WebM, for a long non-looping ambient clip rather than a live GPU wallpaper.</div>
+
+  <div id="stats">
+    <div id="statAgents">agents: ...</div>
+    <div id="statRes">sim resolution: ...</div>
+    <div id="statFps">fps: ...</div>
+  </div>
+  </div>
+</div>
+
+<div id="canvasWrap">
+  <canvas id="glcanvas" role="img" aria-label="Animated slime mould simulation: glowing vein networks growing and shifting"></canvas>
+  <button id="pauseBtn" type="button" aria-pressed="false">Pause</button>
+  <div id="glError">WebGL2 with float render targets isn't available in this browser, so this piece can't run here. Try a recent Chrome, Edge, or Firefox on a machine with GPU acceleration enabled.</div>
+</div>
+
+<script id="vs-fullscreen" type="x-shader/x-vertex">#version 300 es
+out vec2 vUv;
+void main(){
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  vUv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}
+</script>
+
+<script id="fs-agentUpdate" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+precision highp sampler2D;
+
+uniform sampler2D uAgentTex;
+uniform sampler2D uTrail;
+uniform sampler2D uSpecies;
+uniform vec2 uSimSize;
+uniform float uSensorAngle;
+uniform float uSensorDist;
+uniform float uTurnRate;
+uniform float uSpeed;
+uniform float uJitter;
+uniform float uRandSeed;
+uniform highp int uMultiSpecies;
+uniform float uSpeciesMix;
+
+out vec4 outState;
+
+float hash(vec2 p){
+  p = fract(p * vec2(123.34, 456.21) + uRandSeed);
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+// Multi-species trail mode: a second trail channel (trail.g) alongside the
+// original one (trail.r). With uMultiSpecies off this reduces to exactly the
+// old single-channel read, so existing presets sense the field unchanged.
+// With it on, each agent reads mostly its own channel and a stated fraction
+// (uSpeciesMix) of the shared average of both: agents sense and deposit
+// their own channel or a mix.
+float sampleTrail(vec2 posPx, float mySpecies){
+  vec2 uv = posPx / uSimSize;
+  vec3 raw = texture(uTrail, uv).rgb;
+  if (uMultiSpecies == 0) return raw.r;
+  float own = mix(raw.r, raw.g, mySpecies);
+  float both = (raw.r + raw.g) * 0.5;
+  return mix(own, both, uSpeciesMix);
+}
+
+void main(){
+  ivec2 texel = ivec2(gl_FragCoord.xy);
+  vec4 state = texelFetch(uAgentTex, texel, 0);
+  vec2 pos = state.xy;
+  float heading = state.z;
+  float mySpecies = uMultiSpecies == 1 ? texelFetch(uSpecies, texel, 0).r : 0.0;
+
+  float aRad = radians(uSensorAngle);
+  vec2 dirC = vec2(cos(heading), sin(heading));
+  vec2 dirL = vec2(cos(heading + aRad), sin(heading + aRad));
+  vec2 dirR = vec2(cos(heading - aRad), sin(heading - aRad));
+
+  float sC = sampleTrail(pos + dirC * uSensorDist, mySpecies);
+  float sL = sampleTrail(pos + dirL * uSensorDist, mySpecies);
+  float sR = sampleTrail(pos + dirR * uSensorDist, mySpecies);
+
+  float turnRad = radians(uTurnRate);
+  float turn = 0.0;
+  float r1 = hash(pos.xy + vec2(texel));
+
+  if (sC >= sL && sC >= sR) {
+    turn = 0.0;
+  } else if (sL > sR) {
+    turn = turnRad;
+  } else if (sR > sL) {
+    turn = -turnRad;
+  } else {
+    turn = (r1 - 0.5) * 2.0 * turnRad;
+  }
+
+  float r2 = hash(pos.yx * 1.71 + vec2(texel) * 0.37);
+  turn += (r2 - 0.5) * 2.0 * radians(uJitter);
+
+  heading += turn;
+  vec2 newPos = pos + vec2(cos(heading), sin(heading)) * uSpeed;
+
+  newPos = mod(newPos, uSimSize);
+
+  float r3 = hash(newPos + vec2(texel) * 0.13);
+  outState = vec4(newPos, heading, r3);
+}
+</script>
+
+<script id="vs-deposit" type="x-shader/x-vertex">#version 300 es
+uniform sampler2D uAgentTex;
+uniform sampler2D uSpecies;
+uniform int uAgentTexW;
+uniform vec2 uSimSize;
+uniform float uPointSize;
+uniform highp int uMultiSpecies;
+
+out float vSpecies;
+
+void main(){
+  int id = gl_VertexID;
+  ivec2 texel = ivec2(id % uAgentTexW, id / uAgentTexW);
+  vec4 state = texelFetch(uAgentTex, texel, 0);
+  vec2 uv = state.xy / uSimSize;
+  gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
+  gl_PointSize = uPointSize;
+  vSpecies = uMultiSpecies == 1 ? texelFetch(uSpecies, texel, 0).r : 0.0;
+}
+</script>
+
+<script id="fs-deposit" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+uniform float uDeposit;
+uniform highp int uMultiSpecies;
+uniform float uSpeciesMix;
+in float vSpecies;
+out vec4 outColor;
+void main(){
+  // soft radial falloff so each agent reads as a small glowing dot
+  // rather than a hard-edged square sprite (matters most for firefly mode).
+  vec2 d = gl_PointCoord - vec2(0.5);
+  float falloff = clamp(1.0 - length(d) * 2.0, 0.0, 1.0);
+  falloff = falloff * falloff;
+  float v = uDeposit * falloff;
+  if (uMultiSpecies == 1) {
+    // Own channel gets the full deposit; the stated mix also spills a
+    // fraction into the other species' channel, same knob as the sense
+    // side above, so 0 reads as segregated colonies and 1 as one shared
+    // field. The blue channel stays unused, same as the single-species path.
+    float rAmt = mix(v, v * uSpeciesMix, vSpecies);
+    float gAmt = mix(v * uSpeciesMix, v, vSpecies);
+    outColor = vec4(rAmt, gAmt, 0.0, 1.0);
+  } else {
+    outColor = vec4(v, v, v, 1.0);
+  }
+}
+</script>
+
+<script id="fs-decay" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+uniform sampler2D uTrail;
+uniform vec2 uTexel;
+uniform float uDecay;
+uniform float uDiffuse;
+in vec2 vUv;
+out vec4 outColor;
+
+void main(){
+  vec3 sum = vec3(0.0);
+  for (int dy = -1; dy <= 1; dy++){
+    for (int dx = -1; dx <= 1; dx++){
+      sum += texture(uTrail, vUv + vec2(float(dx), float(dy)) * uTexel).rgb;
+    }
+  }
+  vec3 blurred = sum / 9.0;
+  vec3 original = texture(uTrail, vUv).rgb;
+  vec3 mixed = mix(original, blurred, uDiffuse);
+  outColor = vec4(mixed * uDecay, 1.0);
+}
+</script>
+
+<script id="fs-display-head" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+uniform sampler2D uTrail;
+uniform int uPalA;
+uniform int uPalB;
+uniform float uPalMix;
+uniform float uExposure;
+uniform float uLift;
+uniform vec3 uTint;
+uniform int uPosterize;
+uniform float uBands;
+uniform float uSolarize;
+uniform float uSolThresh;
+uniform highp int uMultiSpecies;
+in vec2 vUv;
+out vec4 outColor;
+</script>
+
+<script id="fs-display-main" type="x-shader/x-fragment">
+void main(){
+  vec3 raw = texture(uTrail, vUv).rgb;
+  // Multi-species displays total density (both channels summed) through the
+  // same single palette curve as always; no second rendering mechanic.
+  float v = uMultiSpecies == 1 ? (raw.r + raw.g) : raw.r;
+  // mild tone-map so dense veins don't just clip to white immediately
+  float t = 1.0 - exp(-v * 3.2);
+  // day cycle: exposure and the ground's lift off black, before quantizing
+  t = gc_daytone(t, uExposure, uLift);
+  // solarize before posterize, so the bands land on the reversed curve and the
+  // tonal boundary comes out as a hard edge rather than a gradient
+  t = gc_solarize(t, uSolThresh, uSolarize);
+  t = gc_posterize(t, uPosterize, uBands);
+  outColor = vec4(gc_daycolor(t, uPalA, uPalB, uPalMix, uTint), 1.0);
+}
+</script>
+
+<script>
+// Shared helpers: shader compile, ping-pong textures, snapshot export, capture, pause.
+
+window.GLCommon = (function () {
+  'use strict';
+
+  // ---------- WebGL boilerplate ----------
+  function compile(gl, type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const info = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      throw new Error('Shader compile error: ' + info + '\n' + src);
+    }
+    return sh;
+  }
+
+  function link(gl, vsSrc, fsSrc) {
+    const vs = compile(gl, gl.VERTEX_SHADER, vsSrc);
+    const fs = compile(gl, gl.FRAGMENT_SHADER, fsSrc);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error('Program link error: ' + gl.getProgramInfoLog(prog));
+    }
+    return prog;
+  }
+
+  function uniforms(gl, prog, names) {
+    const u = {};
+    for (const n of names) u[n] = gl.getUniformLocation(prog, n);
+    return u;
+  }
+
+  // ---------- shared display-shader prelude ----------
+  // Splice this above a piece's own `void main(){...}` when building fs-display,
+  // e.g.: const fsSrc = GLCommon.PALETTE_GLSL + document.getElementById('fs-display-body').textContent;
+  // Palette indices: 0 Bioluminescent, 1 Ember, 2 Ink, 3 Toxic, 4 Bone, 5 Firefly.
+  const PALETTE_GLSL = `
+vec3 gc_palette(float t, int p){
+  t = clamp(t, 0.0, 1.0);
+  if (p == 0) {
+    vec3 c0 = vec3(0.01, 0.01, 0.03);
+    vec3 c1 = vec3(0.05, 0.25, 0.55);
+    vec3 c2 = vec3(0.15, 0.95, 0.85);
+    vec3 c3 = vec3(0.95, 0.55, 0.95);
+    if (t < 0.4) return mix(c0, c1, t/0.4);
+    if (t < 0.75) return mix(c1, c2, (t-0.4)/0.35);
+    return mix(c2, c3, (t-0.75)/0.25);
+  } else if (p == 1) {
+    vec3 c0 = vec3(0.02, 0.0, 0.0);
+    vec3 c1 = vec3(0.5, 0.06, 0.02);
+    vec3 c2 = vec3(0.95, 0.45, 0.05);
+    vec3 c3 = vec3(1.0, 0.95, 0.75);
+    if (t < 0.35) return mix(c0, c1, t/0.35);
+    if (t < 0.7) return mix(c1, c2, (t-0.35)/0.35);
+    return mix(c2, c3, (t-0.7)/0.3);
+  } else if (p == 2) {
+    vec3 c0 = vec3(0.02, 0.02, 0.05);
+    vec3 c1 = vec3(0.15, 0.12, 0.35);
+    vec3 c2 = vec3(0.55, 0.55, 0.85);
+    vec3 c3 = vec3(0.95, 0.95, 1.0);
+    if (t < 0.35) return mix(c0, c1, t/0.35);
+    if (t < 0.7) return mix(c1, c2, (t-0.35)/0.35);
+    return mix(c2, c3, (t-0.7)/0.3);
+  } else if (p == 3) {
+    vec3 c0 = vec3(0.01, 0.02, 0.01);
+    vec3 c1 = vec3(0.08, 0.4, 0.08);
+    vec3 c2 = vec3(0.55, 0.95, 0.1);
+    vec3 c3 = vec3(0.95, 0.98, 0.6);
+    if (t < 0.35) return mix(c0, c1, t/0.35);
+    if (t < 0.7) return mix(c1, c2, (t-0.35)/0.35);
+    return mix(c2, c3, (t-0.7)/0.3);
+  } else if (p == 4) {
+    vec3 c0 = vec3(0.03, 0.03, 0.035);
+    vec3 c1 = vec3(0.35, 0.34, 0.32);
+    vec3 c2 = vec3(0.98, 0.97, 0.93);
+    if (t < 0.5) return mix(c0, c1, t/0.5);
+    return mix(c1, c2, (t-0.5)/0.5);
+  } else {
+    vec3 c0 = vec3(0.01, 0.015, 0.01);
+    vec3 c1 = vec3(0.15, 0.55, 0.2);
+    vec3 c2 = vec3(0.95, 0.85, 0.35);
+    vec3 c3 = vec3(1.0, 0.97, 0.8);
+    if (t < 0.35) return mix(c0, c1, t/0.35);
+    if (t < 0.7) return mix(c1, c2, (t-0.35)/0.35);
+    return mix(c2, c3, (t-0.7)/0.3);
+  }
+}
+
+float gc_posterize(float t, int on, float bands){
+  if (on == 1) {
+    t = floor(t * bands) / max(bands - 1.0, 1.0);
+  }
+  return clamp(t, 0.0, 1.0);
+}
+
+// Man Ray-style solarization: partial tonal reversal above a threshold,
+// instead of a plain palette lookup, echoing the Sabattier-effect hard
+// light/dark boundary. amount 0 = no effect, 1 = full reversal above thresh.
+float gc_solarize(float t, float thresh, float amount){
+  if (t > thresh) {
+    float over = (t - thresh) / max(1.0 - thresh, 0.0001);
+    return mix(t, 1.0 - over, amount);
+  }
+  return t;
+}
+
+// Long-timescale day cycle, the "seasons" device. Deliberately split in two so a
+// piece can run posterize and solarize between the halves: gc_daytone reshapes
+// the density value (exposure, plus a lift off pure black that is the ground's
+// own light), gc_daycolor turns it into colour with a crossfade between two
+// palettes and a warm/cool tint. Neutral settings (exposure 1, lift 0, tint 1,
+// palA == palB, palMix 0) reproduce the plain palette lookup exactly, so a piece
+// can call these unconditionally whether or not the day cycle is running.
+float gc_daytone(float t, float exposure, float lift){
+  t = clamp(t * exposure, 0.0, 1.0);
+  return clamp(lift + (1.0 - lift) * t, 0.0, 1.0);
+}
+
+vec3 gc_daycolor(float t, int palA, int palB, float palMix, vec3 tint){
+  vec3 col = mix(gc_palette(t, palA), gc_palette(t, palB), clamp(palMix, 0.0, 1.0));
+  return clamp(col * tint, 0.0, 1.0);
+}
+`;
+
+  // ---------- two-world compare harness ----------
+  // What "compare mode" actually is, generalised out of the Coupled Field piece
+  // where it was first built: same seed arrays, same per-frame random seed, two
+  // parameter sets stepped in parallel, shown side by side. The piece-specific
+  // part is only which parameters differ between the two worlds (which fields
+  // exist, what a "world" even holds) and that stays local, same as the rest of
+  // each piece's own simulation state. What lives here is the three things that
+  // do not vary: the shared-seed stepping discipline, the pane-scale math for an
+  // undistorted split view, and the split-view GLSL. A control check belongs
+  // with any comparison feature built on this: set the two worlds to identical
+  // parameters and the panes must be pixel-identical, or the comparison is not
+  // actually controlled.
+
+  // One frame of a compare-mode pair. `stepMain` and `stepControl` are the
+  // piece's own per-world step closures (already bound to their own world's
+  // textures/FBOs and coupling mode); this only guarantees they see the same
+  // randSeed. Reusing Math.random() independently per call would make the
+  // panes diverge from noise alone and the comparison would show nothing.
+  function stepCompareFrame(stepMain, stepControl, active) {
+    const randSeed = Math.random();
+    stepMain(randSeed);
+    if (active) stepControl(randSeed);
+    return randSeed;
+  }
+
+  // How much of each field one pane shows, so a centred window of the sim at
+  // the pane's own aspect ratio stays undistorted. Scaling the whole field
+  // into half the canvas width instead would squash both images.
+  function paneScale(canvasWidth, canvasHeight, simW, simH, active) {
+    if (!active) return [1, 1];
+    const paneAspect = (canvasWidth / 2) / canvasHeight;
+    const simAspect = simW / simH;
+    return paneAspect < simAspect ? [paneAspect / simAspect, 1] : [1, simAspect / paneAspect];
+  }
+
+  // Splice into a display fragment shader alongside PALETTE_GLSL. A piece
+  // samples its own two fields (main, control) as it always did, then uses
+  // gc_compareSide to pick which one a fragment belongs to, gc_compareUV to
+  // remap into that pane's own centred window, and gc_compareDivider to draw
+  // the seam. `uCompare` and `uPaneScale` stay piece-declared uniforms since
+  // the sampler count and blend expression differ per piece.
+  const COMPARE_GLSL = `
+float gc_compareSide(vec2 uv){
+  return step(0.5, uv.x);
+}
+
+vec2 gc_compareUV(vec2 uv, vec2 paneScale, float side){
+  float lx = (uv.x - side * 0.5) * 2.0;
+  return vec2(0.5 + (lx - 0.5) * paneScale.x, 0.5 + (uv.y - 0.5) * paneScale.y);
+}
+
+vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
+  float d = abs(uv.x - 0.5);
+  return mix(dividerColor, col, smoothstep(0.0010, 0.0018, d));
+}
+`;
+
+  // ---------- day-in-one-image contact sheet ----------
+  // N stills sampled across the 24 hour day cycle, composited into one strip.
+  // Generic over what "hour" changes, since every piece maps hour to a look
+  // through its own gc_daytone/gc_daycolor call; this only knows how to
+  // sample a caller-supplied render function at N hours and read back what
+  // actually landed on screen. This is the tool that found the bug in the
+  // first day-cycle keyframe table (a midday whose mean luminance sat barely
+  // above night's), built by hand once and worth a button ever since.
+  //
+  // Reads pixels back with gl.readPixels rather than compositing the strip
+  // from drawImage/toBlob screenshots: software WebGL can lose its context
+  // silently and hand back a blank canvas that a screenshot-style capture
+  // reports as a finished still. The default framebuffer must be bound
+  // before the read or this measures whatever offscreen simulation texture a
+  // piece last drew into instead of what is on screen.
+  function sampleDayHours(n) {
+    const hours = [];
+    for (let i = 0; i < n; i++) hours.push((24 / n) * i);
+    return hours;
+  }
+
+  // `drawFrame(hour)` is the piece's own display pass for that hour; it must
+  // leave the default framebuffer bound and the result on `canvas`, same as
+  // normal rendering. Returns the composited strip canvas plus one top-down
+  // RGBA buffer per sampled hour, so a caller can both save the PNG and check
+  // that the frames are not all the same image.
+  function captureContactSheet(gl, canvas, drawFrame, hours) {
+    const w = canvas.width, h = canvas.height;
+    const sheet = document.createElement('canvas');
+    sheet.width = w * hours.length;
+    sheet.height = h;
+    const ctx = sheet.getContext('2d');
+    const frames = hours.map((hour, i) => {
+      drawFrame(hour);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const raw = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+      // WebGL readback is bottom-up; canvas ImageData is top-down.
+      const topDown = new Uint8ClampedArray(w * h * 4);
+      for (let y = 0; y < h; y++) {
+        topDown.set(raw.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4);
+      }
+      ctx.putImageData(new ImageData(topDown, w, h), i * w, 0);
+      return topDown;
+    });
+    return { sheet, frames, hours };
+  }
+
+  // The control check: a contact sheet whose frames are all identical is
+  // indistinguishable from one that is working, so this counts how many of
+  // the pairs actually differ by more than per-pixel noise.
+  function contactSheetDiffCount(frames) {
+    let total = 0, differing = 0;
+    for (let i = 0; i < frames.length; i++) {
+      for (let j = i + 1; j < frames.length; j++) {
+        total++;
+        const a = frames[i], b = frames[j];
+        let diff = 0;
+        for (let k = 0; k < a.length; k += 4) {
+          if (Math.abs(a[k] - b[k]) > 4 || Math.abs(a[k + 1] - b[k + 1]) > 4 || Math.abs(a[k + 2] - b[k + 2]) > 4) diff++;
+        }
+        if (diff > (a.length / 4) * 0.01) differing++;
+      }
+    }
+    return { differing, total };
+  }
+
+  function setupContactSheet(gl, canvas, btn, drawFrame, prefix, opts) {
+    opts = opts || {};
+    const n = opts.n || 8;
+    btn.addEventListener('click', () => {
+      const hours = sampleDayHours(n);
+      const { sheet } = captureContactSheet(gl, canvas, drawFrame, hours);
+      sheet.toBlob((blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = prefix + '-day-' + Date.now() + '.png';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }, 'image/png');
+    });
+  }
+
+  // ---------- export ----------
+  function setupExport(canvas, btn, prefix) {
+    btn.addEventListener('click', () => {
+      canvas.toBlob((blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = prefix + '-' + Date.now() + '.png';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }, 'image/png');
+    });
+  }
+
+  // ---------- slow-motion / wallpaper capture (canvas.captureStream + MediaRecorder) ----------
+  // Records the live canvas straight out of the tab into a WebM, no extra tooling.
+  // Shared here rather than written per piece because captureStream/MediaRecorder
+  // wiring (feature detection, mime-type choice, start/stop state, the blob
+  // handler) is identical wherever a piece wants it, only the two buttons and
+  // the file-name prefix are piece-local.
+  //
+  // `startBtn`/`stopBtn` can be real panel buttons or, for a headless check,
+  // detached <button> elements never inserted into the DOM: this function only
+  // ever calls addEventListener on them, so either works. `opts.onStop(blob)`
+  // overrides the default download-a-file behaviour, which a headless probe
+  // uses to read the blob's size/type without triggering a file save.
+  function setupCapture(canvas, startBtn, stopBtn, prefix, opts) {
+    opts = opts || {};
+    const fps = opts.fps || 30;
+    let recorder = null;
+    let chunks = [];
+    let recording = false;
+
+    function pickMimeType() {
+      const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      for (const c of candidates) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c)) return c;
+      }
+      return 'video/webm';
+    }
+
+    function applyUI() {
+      if (startBtn) { startBtn.disabled = recording; startBtn.classList.toggle('active', recording); }
+      if (stopBtn) stopBtn.disabled = !recording;
+    }
+
+    function start() {
+      if (recording) return;
+      if (!canvas.captureStream || !window.MediaRecorder) {
+        if (opts.onError) opts.onError('canvas.captureStream/MediaRecorder is not available in this browser.');
+        return;
+      }
+      const stream = canvas.captureStream(fps);
+      chunks = [];
+      recorder = new MediaRecorder(stream, { mimeType: pickMimeType() });
+      recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        recording = false;
+        applyUI();
+        if (opts.onStop) {
+          opts.onStop(blob);
+        } else {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = prefix + '-' + Date.now() + '.webm';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        }
+      };
+      recorder.start();
+      recording = true;
+      applyUI();
+    }
+
+    function stop() {
+      if (!recording || !recorder) return;
+      recorder.stop();
+    }
+
+    if (startBtn) startBtn.addEventListener('click', start);
+    if (stopBtn) stopBtn.addEventListener('click', stop);
+    applyUI();
+
+    return {
+      get recording() { return recording; },
+      start, stop
+    };
+  }
+
+  // ---------- pause/resume ----------
+  function setupPause(btn, opts) {
+    opts = opts || {};
+    let paused = false;
+    function apply() {
+      btn.textContent = paused ? (opts.resumeLabel || 'Resume') : (opts.pauseLabel || 'Pause');
+      btn.classList.toggle('active', paused);
+    }
+    btn.addEventListener('click', () => {
+      paused = !paused;
+      apply();
+      if (opts.onChange) opts.onChange(paused);
+    });
+    apply();
+    return {
+      get paused() { return paused; }
+    };
+  }
+
+  // ---------- parameter drift ("removed editor" chance mode) ----------
+  // spec: { paramKey: { min, max, step, chance } }, chance = per-tick probability of a nudge (default 0.02)
+  function makeDrift(spec) {
+    let enabled = false;
+    function tick(params, sliderEls) {
+      if (!enabled) return;
+      Object.keys(spec).forEach((key) => {
+        const s = spec[key];
+        if (Math.random() < (s.chance != null ? s.chance : 0.02)) {
+          let v = params[key] + (Math.random() - 0.5) * 2 * s.step;
+          v = Math.max(s.min, Math.min(s.max, v));
+          params[key] = v;
+          const el = sliderEls[key];
+          if (el) {
+            el.value = v;
+            el.dispatchEvent(new Event('input'));
+          }
+        }
+      });
+    }
+    return {
+      get enabled() { return enabled; },
+      set enabled(v) { enabled = v; },
+      tick
+    };
+  }
+
+  // ---------- Man Ray solarization control ----------
+  // The shader half (gc_solarize) is in the prelude above. This is the half that
+  // would otherwise be copy-pasted into every piece: the markup, the two sliders
+  // and the enable toggle. The generated markup uses each piece's own class names
+  // (.sectionLabel, .field, .hint, .val, .toggleField) so it inherits that piece's
+  // panel styling and accent colour rather than carrying its own.
+  //
+  // Call it before wireExplainers so the hints it adds get synced with the rest.
+  // A piece then pushes `.amount` and `.threshold` into its display shader and
+  // calls gc_solarize unconditionally: amount reads 0 while the toggle is off.
+  function wireSolarize(slot, opts) {
+    opts = opts || {};
+    const amount0 = opts.amount != null ? opts.amount : 0.75;
+    const thresh0 = opts.threshold != null ? opts.threshold : 0.55;
+    slot.innerHTML =
+      '<div class="sectionLabel">Solarize</div>' +
+      '<div class="toggleField"><input type="checkbox" id="gcSolarizeOn"><label for="gcSolarizeOn">Solarize (Sabattier effect)</label></div>' +
+      '<div class="alwaysHint">Reverses tone above a threshold instead of running it through the palette curve, so the brightest structure turns back down towards dark and leaves a hard light/dark boundary where it crosses. This is the Man Ray look, and it is a rendering pass rather than a palette.</div>' +
+      '<div class="field"><label>Amount <span class="val" id="gcSolarizeAmountVal"></span></label>' +
+      '<input type="range" id="gcSolarizeAmount" min="0" max="1" step="0.01" value="' + amount0 + '">' +
+      '<div class="hint">How complete the reversal is. Partial values keep some of the original tone and give a softer edge.</div></div>' +
+      '<div class="field"><label>Threshold <span class="val" id="gcSolarizeThreshVal"></span></label>' +
+      '<input type="range" id="gcSolarizeThresh" min="0.05" max="0.95" step="0.01" value="' + thresh0 + '">' +
+      '<div class="hint">Where the reversal starts. Low thresholds flip most of the image; high ones touch only the densest cores.</div></div>';
+
+    const onEl = slot.querySelector('#gcSolarizeOn');
+    const amountEl = slot.querySelector('#gcSolarizeAmount');
+    const threshEl = slot.querySelector('#gcSolarizeThresh');
+    const amountVal = slot.querySelector('#gcSolarizeAmountVal');
+    const threshVal = slot.querySelector('#gcSolarizeThreshVal');
+
+    function sync() {
+      amountVal.textContent = parseFloat(amountEl.value).toFixed(2);
+      threshVal.textContent = parseFloat(threshEl.value).toFixed(2);
+      if (opts.onChange) opts.onChange();
+    }
+    onEl.addEventListener('change', sync);
+    amountEl.addEventListener('input', sync);
+    threshEl.addEventListener('input', sync);
+    sync();
+
+    return {
+      get enabled() { return onEl.checked; },
+      set enabled(v) { onEl.checked = !!v; sync(); },
+      get amount() { return onEl.checked ? parseFloat(amountEl.value) : 0; },
+      set amount(v) { amountEl.value = v; sync(); },
+      get threshold() { return parseFloat(threshEl.value); },
+      set threshold(v) { threshEl.value = v; sync(); }
+    };
+  }
+
+  // ---------- long-timescale drift: the day cycle ("seasons") ----------
+  // Distinct from makeDrift above, which nudges parameters randomly over seconds.
+  // This interpolates the *look* across a whole day, deterministically: palette
+  // crossfade, exposure, ground lift, tint, and one abstract `restless` scalar
+  // that each piece maps onto whichever of its own structural parameters make
+  // sense there (physarum uses decay and diffuse).
+  //
+  // The keyframe table lives here rather than in any one piece so all of them
+  // agree on what 09:00 looks like. That is the whole point of putting the
+  // device in the shared module: the hour is supposed to mean the same thing
+  // across the family, the way actual light does.
+  //
+  // Table must be sorted by hour and is treated as wrapping at 24.
+  // `lift` is the number that carries the device. A small lift keeps a black
+  // ground with a lit network on it, which is what every piece here looked like
+  // before; a large one raises the empty field itself into the light and turns
+  // the veins into bright structure standing on a lit ground. The first version
+  // of this table topped out at lift 0.11 and the result was a day that never
+  // stopped looking like night, so the midday values here are deliberately far
+  // higher than they first look.
+  const DAY_KEYFRAMES = [
+    { hour: 0,    name: 'deep night',     pal: 2, exposure: 0.85, lift: 0.00, tint: [0.74, 0.82, 1.06], restless: 0.10 },
+    { hour: 5,    name: 'before dawn',    pal: 2, exposure: 0.75, lift: 0.015, tint: [0.82, 0.86, 1.02], restless: 0.04 },
+    { hour: 7.5,  name: 'dawn',           pal: 1, exposure: 1.05, lift: 0.10, tint: [1.08, 0.93, 0.84], restless: 0.35 },
+    { hour: 12,   name: 'midday',         pal: 4, exposure: 1.55, lift: 0.42, tint: [1.00, 1.00, 1.03], restless: 0.88 },
+    { hour: 17,   name: 'late afternoon', pal: 1, exposure: 1.25, lift: 0.16, tint: [1.12, 0.95, 0.79], restless: 0.62 },
+    { hour: 20.5, name: 'dusk',           pal: 0, exposure: 1.00, lift: 0.05, tint: [0.94, 0.92, 1.10], restless: 0.28 }
+  ];
+
+  function makeSeasons(opts) {
+    opts = opts || {};
+    const kf = opts.keyframes || DAY_KEYFRAMES;
+    let enabled = false;
+    let mode = 'scrub';                                  // 'scrub' | 'cycle' | 'clock'
+    let hour = opts.hour != null ? opts.hour : 21;
+    let cycleSeconds = opts.cycleSeconds != null ? opts.cycleSeconds : 60;
+
+    const wrap = (h) => ((h % 24) + 24) % 24;
+    const smooth = (x) => x * x * (3 - 2 * x);
+
+    // Which pair of keyframes an hour sits between, and how far through.
+    function bracket(h) {
+      h = wrap(h);
+      let i = kf.length - 1;
+      for (let n = 0; n < kf.length; n++) {
+        if (kf[n].hour <= h) i = n; else break;
+      }
+      const j = (i + 1) % kf.length;
+      let span = kf[j].hour - kf[i].hour;
+      if (span <= 0) span += 24;
+      let into = h - kf[i].hour;
+      if (into < 0) into += 24;
+      return { a: kf[i], b: kf[j], k: smooth(Math.min(into / span, 1)) };
+    }
+
+    function sample(h) {
+      const { a, b, k } = bracket(h == null ? hour : h);
+      const lerp = (x, y) => x + (y - x) * k;
+      return {
+        palA: a.pal, palB: b.pal, palMix: a.pal === b.pal ? 0 : k,
+        exposure: lerp(a.exposure, b.exposure),
+        lift: lerp(a.lift, b.lift),
+        tint: [lerp(a.tint[0], b.tint[0]), lerp(a.tint[1], b.tint[1]), lerp(a.tint[2], b.tint[2])],
+        restless: lerp(a.restless, b.restless),
+        label: k < 0.5 ? a.name : b.name
+      };
+    }
+
+    // Neutral sample: what a piece should push when the day cycle is off, so the
+    // display shader has one code path rather than a branch.
+    function neutral(palette) {
+      return {
+        palA: palette, palB: palette, palMix: 0,
+        exposure: 1, lift: 0, tint: [1, 1, 1], restless: null, label: ''
+      };
+    }
+
+    function tick(dtMs) {
+      if (!enabled) return;
+      if (mode === 'cycle') {
+        hour = wrap(hour + (dtMs / 1000) * (24 / cycleSeconds));
+      } else if (mode === 'clock') {
+        const d = new Date();
+        hour = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+      }
+    }
+
+    function formatHour(h) {
+      const v = wrap(h == null ? hour : h);
+      const hh = Math.floor(v);
+      const mm = Math.floor((v - hh) * 60);
+      return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+    }
+
+    return {
+      keyframes: kf,
+      get enabled() { return enabled; },
+      set enabled(v) { enabled = !!v; },
+      get mode() { return mode; },
+      set mode(v) { mode = v; },
+      get hour() { return hour; },
+      set hour(v) { hour = wrap(v); },
+      get cycleSeconds() { return cycleSeconds; },
+      set cycleSeconds(v) { cycleSeconds = Math.max(1, v); },
+      tick, sample, neutral, formatHour
+    };
+  }
+
+  // ---------- named preset store (localStorage, namespaced + JSON export/import) ----------
+  // Namespaced because file:// pages commonly share one localStorage bucket per browser,
+  // so two sibling pieces opened as local files could otherwise collide.
+  function PresetStore(namespace) {
+    const key = 'gc_presets_' + namespace;
+    function all() {
+      try { return JSON.parse(localStorage.getItem(key) || '{}'); }
+      catch (e) { return {}; }
+    }
+    function persist(a) { localStorage.setItem(key, JSON.stringify(a)); }
+    return {
+      save(name, obj) { const a = all(); a[name] = obj; persist(a); },
+      load(name) { return all()[name]; },
+      remove(name) { const a = all(); delete a[name]; persist(a); },
+      list() { return Object.keys(all()); },
+      exportJSON() { return JSON.stringify(all(), null, 2); },
+      importJSON(text) {
+        const incoming = JSON.parse(text);
+        const a = all();
+        Object.assign(a, incoming);
+        persist(a);
+      }
+    };
+  }
+
+  // ---------- togglable parameter explainers ----------
+  // Expects hint elements with class="hint" inside `container`; toggled by a checkbox.
+  function wireExplainers(container, toggleEl) {
+    function sync() {
+      container.querySelectorAll('.hint').forEach((el) => {
+        el.style.display = toggleEl.checked ? 'block' : 'none';
+      });
+    }
+    toggleEl.addEventListener('change', sync);
+    sync();
+  }
+
+  return {
+    compile, link, uniforms,
+    PALETTE_GLSL,
+    COMPARE_GLSL, stepCompareFrame, paneScale,
+    DAY_KEYFRAMES,
+    sampleDayHours, captureContactSheet, contactSheetDiffCount, setupContactSheet,
+    setupExport, setupCapture, setupPause, makeDrift, makeSeasons, wireSolarize, PresetStore, wireExplainers
+  };
+})();
+</script>
+<script>
+(function(){
+  const canvas = document.getElementById('glcanvas');
+  const errorBox = document.getElementById('glError');
+  const gl = canvas.getContext('webgl2', { antialias:false, alpha:false, preserveDrawingBuffer:true });
+
+  function fail(msg){
+    console.error(msg);
+    errorBox.style.display = 'flex';
+    if (msg) errorBox.textContent = msg;
+  }
+
+  if (!gl){ fail(); return; }
+  const floatExt = gl.getExtension('EXT_color_buffer_float');
+  if (!floatExt){
+    fail('This browser supports WebGL2 but not EXT_color_buffer_float (needed for the agent-state texture). Try an up-to-date Chrome, Edge, or Firefox with GPU acceleration on.');
+    return;
+  }
+  gl.getExtension('OES_texture_float_linear');
+
+  // ---------- deterministic test hook (off unless asked for) ----------
+  // ?test=1&seed=N switches every Math.random() call this file itself makes
+  // (agent seeding, per-step uRandSeed, species assignment) over to a seeded
+  // PRNG, so a given seed reproduces the same frames run after run. With the
+  // parameter absent, `rand` is exactly `Math.random` and nothing about this
+  // file's behaviour changes; this is the one thing a control check needs
+  // to be able to say anything at all.
+  // mulberry32: a small, fast, public-domain seeded PRNG (Tommy Ettinger).
+  function mulberry32(seed){
+    let s = seed >>> 0;
+    return function(){
+      s |= 0; s = (s + 0x6D2B79F5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const urlParams = new URLSearchParams(location.search);
+  const TEST_MODE = urlParams.get('test') === '1';
+  const TEST_SEED = urlParams.has('seed') ? parseInt(urlParams.get('seed'), 10) : 0;
+  const rand = (TEST_MODE && !Number.isNaN(TEST_SEED)) ? mulberry32(TEST_SEED) : Math.random;
+
+  // ---------- shader helpers (shared, from the helper script above) ----------
+  const compile = (type, s) => GLCommon.compile(gl, type, s);
+  const link = (vsSrc, fsSrc) => GLCommon.link(gl, vsSrc, fsSrc);
+  const uniforms = (prog, names) => GLCommon.uniforms(gl, prog, names);
+  const src = id => document.getElementById(id).textContent;
+
+  let progAgent, progDeposit, progDecay, progDisplay;
+  try {
+    progAgent   = link(src('vs-fullscreen'), src('fs-agentUpdate'));
+    progDeposit = link(src('vs-deposit'),    src('fs-deposit'));
+    progDecay   = link(src('vs-fullscreen'), src('fs-decay'));
+    progDisplay = link(src('vs-fullscreen'), src('fs-display-head') + GLCommon.PALETTE_GLSL + src('fs-display-main'));
+  } catch (e){
+    fail('Shader build failed: ' + e.message);
+    return;
+  }
+
+  const uAgent   = uniforms(progAgent,   ['uAgentTex','uTrail','uSpecies','uSimSize','uSensorAngle','uSensorDist','uTurnRate','uSpeed','uJitter','uRandSeed','uMultiSpecies','uSpeciesMix']);
+  const uDeposit = uniforms(progDeposit, ['uAgentTex','uSpecies','uAgentTexW','uSimSize','uPointSize','uDeposit','uMultiSpecies','uSpeciesMix']);
+  const uDecay   = uniforms(progDecay,   ['uTrail','uTexel','uDecay','uDiffuse']);
+  const uDisplay = uniforms(progDisplay, ['uTrail','uPalA','uPalB','uPalMix','uExposure','uLift','uTint','uPosterize','uBands','uSolarize','uSolThresh','uMultiSpecies']);
+
+  const emptyVao = gl.createVertexArray();
+
+  // ---------- state ----------
+  const params = {
+    sensorAngle: 35, sensorDist: 12, turnRate: 18, speed: 1.2, jitter: 4,
+    deposit: 28, decay: 3.5, diffuse: 55, pointSize: 1.4,
+    agentCountStep: 6, preset: 'scatter', palette: 1,
+    posterize: false, bands: 5,
+    seasons: false, hour: 21, seasonMode: 'scrub', cycleSeconds: 60,
+    multiSpecies: false, speciesRatio: 50, speciesMix: 0
+  };
+
+  const MODE_PRESETS = {
+    classic: {
+      sensorAngle: 35, sensorDist: 12, turnRate: 18, speed: 1.2, jitter: 4,
+      deposit: 28, decay: 3.5, diffuse: 55, pointSize: 1.4,
+      agentCountStep: 6, palette: 1, posterize: false
+    },
+    firefly: {
+      sensorAngle: 60, sensorDist: 25, turnRate: 22, speed: 0.6, jitter: 35,
+      deposit: 65, decay: 9, diffuse: 18, pointSize: 3.2,
+      agentCountStep: 4, palette: 5, posterize: false
+    }
+  };
+
+  const AGENT_STEPS = [1000,2500,5000,10000,25000,50000,100000,200000,400000];
+
+  let simW=0, simH=0, agentTexW=0, agentTexH=0, agentCount=0;
+  let agentTexA, agentTexB, agentFboA, agentFboB;
+  let trailA, trailB, trailFboA, trailFboB;
+  let speciesTex = null;
+  let rafId = null;
+
+  function makeAgentTexture(w,h){
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+  function makeFbo(tex){
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return fbo;
+  }
+  function makeTrailTexture(w,h){
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    return tex;
+  }
+
+  function seedAgentData(w, h, count, preset, simWpx, simHpx){
+    const data = new Float32Array(w*h*4);
+    const cx = simWpx/2, cy = simHpx/2;
+    for (let i=0;i<w*h;i++){
+      let x,y,ang;
+      if (i >= count){
+        // padding cells: park off in a corner, contribute nothing meaningful
+        x = 0; y = 0; ang = 0;
+      } else if (preset === 'ring'){
+        const rad = Math.min(simWpx,simHpx) * 0.32;
+        const t = rand()*Math.PI*2;
+        x = cx + Math.cos(t)*rad + (rand()-0.5)*6;
+        y = cy + Math.sin(t)*rad + (rand()-0.5)*6;
+        ang = t + Math.PI/2 + (rand()-0.5)*0.6;
+      } else if (preset === 'grid'){
+        const cols = Math.ceil(Math.sqrt(count));
+        const gx = i % cols, gy = Math.floor(i/cols);
+        const rows = Math.ceil(count/cols);
+        x = (gx+0.5) / cols * simWpx * 0.8 + simWpx*0.1 + (rand()-0.5)*4;
+        y = (gy+0.5) / rows * simHpx * 0.8 + simHpx*0.1 + (rand()-0.5)*4;
+        ang = rand()*Math.PI*2;
+      } else {
+        x = rand()*simWpx;
+        y = rand()*simHpx;
+        ang = rand()*Math.PI*2;
+      }
+      data[i*4+0]=x; data[i*4+1]=y; data[i*4+2]=ang; data[i*4+3]=rand();
+    }
+    return data;
+  }
+
+  // Multi-species tag per agent: 1.0 for species B, 0.0 for species A, chosen
+  // independently per agent against the species-ratio parameter. A flat R8
+  // texture, same agentTexW x agentTexH layout as the agent-state texture, so
+  // the update and deposit shaders can texelFetch it with the same texel the
+  // agent itself lives at. Only ever populated when multi-species is on (see
+  // reseed below): off, it stays untouched and unsampled, so it draws zero
+  // extra rand() calls and cannot shift the single-species RNG sequence.
+  function speciesData(w, h, count, ratioB){
+    const data = new Uint8Array(w*h);
+    for (let i=0;i<w*h;i++){
+      data[i] = (i < count && rand() < ratioB) ? 255 : 0;
+    }
+    return data;
+  }
+  function makeSpeciesTexture(w,h){
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  function allocate(){
+    simW = Math.max(256, Math.min(1400, canvas.clientWidth || 1000));
+    simH = Math.max(256, Math.min(900, canvas.clientHeight || 700));
+    const dpr = Math.min(window.devicePixelRatio||1, 1.5);
+    canvas.width = Math.round((canvas.clientWidth||1000) * dpr);
+    canvas.height = Math.round((canvas.clientHeight||700) * dpr);
+
+    agentCount = AGENT_STEPS[params.agentCountStep-1];
+    const side = Math.ceil(Math.sqrt(agentCount));
+    agentTexW = side; agentTexH = side;
+
+    if (agentTexA) gl.deleteTexture(agentTexA);
+    if (agentTexB) gl.deleteTexture(agentTexB);
+    if (agentFboA) gl.deleteFramebuffer(agentFboA);
+    if (agentFboB) gl.deleteFramebuffer(agentFboB);
+    if (trailA) gl.deleteTexture(trailA);
+    if (trailB) gl.deleteTexture(trailB);
+    if (trailFboA) gl.deleteFramebuffer(trailFboA);
+    if (trailFboB) gl.deleteFramebuffer(trailFboB);
+    if (speciesTex) gl.deleteTexture(speciesTex);
+
+    agentTexA = makeAgentTexture(agentTexW, agentTexH);
+    agentTexB = makeAgentTexture(agentTexW, agentTexH);
+    agentFboA = makeFbo(agentTexA);
+    agentFboB = makeFbo(agentTexB);
+
+    trailA = makeTrailTexture(simW, simH);
+    trailB = makeTrailTexture(simW, simH);
+    trailFboA = makeFbo(trailA);
+    trailFboB = makeFbo(trailB);
+
+    speciesTex = makeSpeciesTexture(agentTexW, agentTexH);
+
+    reseed();
+
+    document.getElementById('statAgents').textContent = 'agents: ' + agentCount.toLocaleString();
+    document.getElementById('statRes').textContent = 'sim resolution: ' + simW + '×' + simH;
+  }
+
+  // Regenerates only the species tag texture, from the current agent count and
+  // ratio, without touching agent positions or the trail field. Only draws
+  // from rand() when multi-species is actually on: with it off (the default),
+  // this must not consume any extra random numbers, or the agent-position and
+  // uRandSeed sequence in reseed()/step() would drift from what the same seed
+  // produces on the pre-change file, and a control check would be comparing
+  // two different simulations rather than the same one twice.
+  function applySpeciesAssignment(){
+    if (!params.multiSpecies) return;
+    const sData = speciesData(agentTexW, agentTexH, agentCount, params.speciesRatio/100);
+    gl.bindTexture(gl.TEXTURE_2D, speciesTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, agentTexW, agentTexH, gl.RED, gl.UNSIGNED_BYTE, sData);
+  }
+
+  function reseed(){
+    const data = seedAgentData(agentTexW, agentTexH, agentCount, params.preset, simW, simH);
+    gl.bindTexture(gl.TEXTURE_2D, agentTexA);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, agentTexW, agentTexH, gl.RGBA, gl.FLOAT, data);
+
+    applySpeciesAssignment();
+
+    // clear trail
+    gl.bindFramebuffer(gl.FRAMEBUFFER, trailFboA);
+    gl.viewport(0,0,simW,simH);
+    gl.clearColor(0,0,0,1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, trailFboB);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  let curAgentTex = null, curAgentFbo = null, nextAgentTex = null, nextAgentFbo = null;
+  let curTrail = null, curTrailFbo = null, otherTrail = null, otherTrailFbo = null;
+
+  function step(){
+    curAgentTex = agentTexA; curAgentFbo = agentFboA;
+    nextAgentTex = agentTexB; nextAgentFbo = agentFboB;
+    curTrail = trailA; curTrailFbo = trailFboA;
+    otherTrail = trailB; otherTrailFbo = trailFboB;
+
+    // 1. agent update: read curAgentTex + curTrail -> write nextAgentTex
+    gl.bindFramebuffer(gl.FRAMEBUFFER, nextAgentFbo);
+    gl.viewport(0,0,agentTexW,agentTexH);
+    gl.useProgram(progAgent);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, curAgentTex);
+    gl.uniform1i(uAgent.uAgentTex, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, curTrail);
+    gl.uniform1i(uAgent.uTrail, 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, speciesTex);
+    gl.uniform1i(uAgent.uSpecies, 2);
+    gl.uniform2f(uAgent.uSimSize, simW, simH);
+    gl.uniform1f(uAgent.uSensorAngle, params.sensorAngle);
+    gl.uniform1f(uAgent.uSensorDist, params.sensorDist);
+    gl.uniform1f(uAgent.uTurnRate, params.turnRate);
+    gl.uniform1f(uAgent.uSpeed, params.speed);
+    gl.uniform1f(uAgent.uJitter, params.jitter);
+    gl.uniform1f(uAgent.uRandSeed, rand());
+    gl.uniform1i(uAgent.uMultiSpecies, params.multiSpecies ? 1 : 0);
+    gl.uniform1f(uAgent.uSpeciesMix, params.speciesMix/100);
+    gl.bindVertexArray(emptyVao);
+    gl.disable(gl.BLEND);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // 2. copy curTrail -> otherTrailFbo (so we can additively deposit without reading/writing same tex)
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, curTrailFbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, otherTrailFbo);
+    gl.blitFramebuffer(0,0,simW,simH, 0,0,simW,simH, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+
+    // 3. deposit: draw agent points additively into otherTrailFbo
+    gl.bindFramebuffer(gl.FRAMEBUFFER, otherTrailFbo);
+    gl.viewport(0,0,simW,simH);
+    gl.useProgram(progDeposit);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, nextAgentTex);
+    gl.uniform1i(uDeposit.uAgentTex, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, speciesTex);
+    gl.uniform1i(uDeposit.uSpecies, 1);
+    gl.uniform1i(uDeposit.uAgentTexW, agentTexW);
+    gl.uniform2f(uDeposit.uSimSize, simW, simH);
+    gl.uniform1f(uDeposit.uPointSize, params.pointSize);
+    gl.uniform1f(uDeposit.uDeposit, params.deposit/255.0);
+    gl.uniform1i(uDeposit.uMultiSpecies, params.multiSpecies ? 1 : 0);
+    gl.uniform1f(uDeposit.uSpeciesMix, params.speciesMix/100);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.bindVertexArray(emptyVao);
+    gl.drawArrays(gl.POINTS, 0, agentCount);
+    gl.disable(gl.BLEND);
+
+    // 4. decay+diffuse: read otherTrail -> write curTrailFbo (becomes the new "current")
+    gl.bindFramebuffer(gl.FRAMEBUFFER, curTrailFbo);
+    gl.viewport(0,0,simW,simH);
+    gl.useProgram(progDecay);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, otherTrail);
+    gl.uniform1i(uDecay.uTrail, 0);
+    gl.uniform2f(uDecay.uTexel, 1/simW, 1/simH);
+    gl.uniform1f(uDecay.uDecay, 1.0 - params.decay/100.0);
+    gl.uniform1f(uDecay.uDiffuse, params.diffuse/100.0);
+    gl.bindVertexArray(emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // 5. display: draw curTrail to canvas
+    drawDisplay(seasons.enabled ? seasons.sample() : seasons.neutral(params.palette));
+
+    // swap agent textures for next frame
+    [agentTexA, agentTexB] = [agentTexB, agentTexA];
+    [agentFboA, agentFboB] = [agentFboB, agentFboA];
+  }
+
+  // The display pass alone, taking a day-cycle `look` rather than reading the
+  // live seasons state, so the contact sheet button below can redraw the same
+  // trail field under N different hours without touching the simulation.
+  function drawDisplay(look){
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.useProgram(progDisplay);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, curTrail);
+    gl.uniform1i(uDisplay.uTrail, 0);
+    gl.uniform1i(uDisplay.uPalA, look.palA);
+    gl.uniform1i(uDisplay.uPalB, look.palB);
+    gl.uniform1f(uDisplay.uPalMix, look.palMix);
+    gl.uniform1f(uDisplay.uExposure, look.exposure);
+    gl.uniform1f(uDisplay.uLift, look.lift);
+    gl.uniform3f(uDisplay.uTint, look.tint[0], look.tint[1], look.tint[2]);
+    gl.uniform1i(uDisplay.uPosterize, params.posterize ? 1 : 0);
+    gl.uniform1f(uDisplay.uBands, params.bands);
+    gl.uniform1i(uDisplay.uMultiSpecies, params.multiSpecies ? 1 : 0);
+    gl.uniform1f(uDisplay.uSolarize, solarize.amount);
+    gl.uniform1f(uDisplay.uSolThresh, solarize.threshold);
+    gl.bindVertexArray(emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  // How this piece reads the shared day cycle's abstract "restless" scalar.
+  // Each piece picks its own two or three parameters; here it is the pair that
+  // most changes the network's character, per the trail-field diffusion note.
+  const SEASON_STRUCTURE = {
+    decay:   [2.0, 7.5],
+    diffuse: [30, 78]
+  };
+
+  function applySeasonStructure(restless){
+    Object.keys(SEASON_STRUCTURE).forEach(key=>{
+      const [calm, busy] = SEASON_STRUCTURE[key];
+      const v = calm + (busy - calm) * restless;
+      params[key] = v;
+      const el = sliderEls[key];
+      if (el){ el.value = v; el.dispatchEvent(new Event('input')); }
+    });
+  }
+
+  let lastFpsT = performance.now(), frames = 0, lastLoopT = performance.now();
+  function loop(){
+    const nowT = performance.now();
+    const dt = Math.min(nowT - lastLoopT, 250);   // clamp so a backgrounded tab doesn't jump a day
+    lastLoopT = nowT;
+    if (!pauser.paused){
+      drift.tick(params, sliderEls);
+      if (seasons.enabled){
+        seasons.tick(dt);
+        if (seasons.mode !== 'scrub') syncHourUI();
+        if (structureToggle.checked) applySeasonStructure(seasons.sample().restless);
+      }
+      step();
+      frames++;
+    }
+    const now = performance.now();
+    if (now - lastFpsT > 500){
+      const fps = (frames*1000/(now-lastFpsT)).toFixed(0);
+      document.getElementById('statFps').textContent = 'fps: ' + (pauser.paused ? 'paused' : fps);
+      frames = 0; lastFpsT = now;
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // ---------- UI wiring ----------
+  function bindSlider(id, key, fmt){
+    const el = document.getElementById(id);
+    const label = document.getElementById('v_'+key);
+    function sync(){
+      params[key] = parseFloat(el.value);
+      label.textContent = fmt ? fmt(params[key]) : params[key];
+    }
+    el.addEventListener('input', sync);
+    sync();
+  }
+  bindSlider('sensorAngle','sensorAngle', v=>v+'°');
+  bindSlider('sensorDist','sensorDist', v=>v+'px');
+  bindSlider('turnRate','turnRate', v=>v+'°');
+  bindSlider('speed','speed', v=>v.toFixed(1));
+  bindSlider('jitter','jitter', v=>v+'°');
+  bindSlider('deposit','deposit', v=>v);
+  bindSlider('decay','decay', v=>v.toFixed(1)+'%');
+  bindSlider('diffuse','diffuse', v=>v+'%');
+  bindSlider('pointSize','pointSize', v=>v.toFixed(1));
+  bindSlider('bands','bands', v=>v);
+  bindSlider('speciesRatio','speciesRatio', v=>v+'%');
+  bindSlider('speciesMix','speciesMix', v=>v+'%');
+
+  const sliderEls = {
+    sensorAngle: document.getElementById('sensorAngle'),
+    sensorDist: document.getElementById('sensorDist'),
+    turnRate: document.getElementById('turnRate'),
+    speed: document.getElementById('speed'),
+    jitter: document.getElementById('jitter'),
+    deposit: document.getElementById('deposit'),
+    decay: document.getElementById('decay'),
+    diffuse: document.getElementById('diffuse'),
+    pointSize: document.getElementById('pointSize'),
+    hour: document.getElementById('hour'),
+    cycleSeconds: document.getElementById('cycleSeconds'),
+    speciesRatio: document.getElementById('speciesRatio'),
+    speciesMix: document.getElementById('speciesMix')
+  };
+  const paletteEl = document.getElementById('palette');
+  const posterizeEl = document.getElementById('posterize');
+
+  posterizeEl.addEventListener('change', ()=>{ params.posterize = posterizeEl.checked; });
+
+  // ---------- multi-species ----------
+  const multiSpeciesToggle = document.getElementById('multiSpeciesToggle');
+  multiSpeciesToggle.addEventListener('change', ()=>{
+    params.multiSpecies = multiSpeciesToggle.checked;
+    applySpeciesAssignment();
+  });
+  document.getElementById('speciesRatio').addEventListener('change', applySpeciesAssignment);
+
+  const agentCountLabel = document.getElementById('v_agentCount');
+  const agentCountEl = document.getElementById('agentCount');
+  function syncAgentLabel(){
+    agentCountLabel.textContent = AGENT_STEPS[parseInt(agentCountEl.value)-1].toLocaleString();
+  }
+  agentCountEl.addEventListener('input', ()=>{
+    params.agentCountStep = parseInt(agentCountEl.value);
+    syncAgentLabel();
+    allocate();
+  });
+  syncAgentLabel();
+
+  document.querySelectorAll('.presetBtn:not(.modeBtn)').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.presetBtn:not(.modeBtn)').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      params.preset = btn.dataset.preset;
+      reseed();
+    });
+  });
+
+  document.getElementById('palette').addEventListener('change', e=>{
+    params.palette = parseInt(e.target.value);
+  });
+
+  function applyModePreset(mode){
+    const p = MODE_PRESETS[mode];
+    if (!p) return;
+    Object.keys(p).forEach(key=>{
+      params[key] = p[key];
+      if (sliderEls[key]){
+        sliderEls[key].value = p[key];
+        sliderEls[key].dispatchEvent(new Event('input'));
+      }
+    });
+    paletteEl.value = String(p.palette);
+    posterizeEl.checked = !!p.posterize;
+    agentCountEl.value = p.agentCountStep;
+    syncAgentLabel();
+    allocate();
+  }
+  document.querySelectorAll('.modeBtn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.modeBtn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      applyModePreset(btn.dataset.mode);
+    });
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', reseed);
+
+  GLCommon.setupExport(canvas, document.getElementById('exportBtn'), 'physarum');
+
+  // ---------- slow-motion / wallpaper capture ----------
+  const capture = GLCommon.setupCapture(
+    canvas,
+    document.getElementById('captureStartBtn'),
+    document.getElementById('captureStopBtn'),
+    'physarum'
+  );
+
+  // Headless probe: starts a short recording against detached buttons (so it
+  // never touches the real Start/Stop capture UI or triggers a file save),
+  // stops it after `ms`, and resolves with the resulting blob's size and MIME
+  // type. `{ supported: false }` when captureStream/MediaRecorder is missing.
+  window.__captureCheck = function(ms){
+    return new Promise((resolve)=>{
+      if (!canvas.captureStream || !window.MediaRecorder){ resolve({ supported:false }); return; }
+      const dummyStart = document.createElement('button');
+      const dummyStop = document.createElement('button');
+      const probe = GLCommon.setupCapture(canvas, dummyStart, dummyStop, 'physarum-check', {
+        onStop: (blob)=> resolve({ supported:true, size: blob.size, type: blob.type })
+      });
+      probe.start();
+      setTimeout(()=> probe.stop(), ms || 500);
+    });
+  };
+
+  // ---------- playback & chance ----------
+  const pauseBtnEl = document.getElementById('pauseBtn');
+  const pauser = GLCommon.setupPause(pauseBtnEl, {
+    onChange: (isPaused)=> pauseBtnEl.setAttribute('aria-pressed', String(isPaused))
+  });
+
+  // ---------- simple mode: the Advanced disclosure (display only, never touches the simulation) ----------
+  const advancedToggle = document.getElementById('advancedToggle');
+  const advancedPanel = document.getElementById('advanced');
+  advancedToggle.addEventListener('click', ()=>{
+    const open = advancedPanel.hidden;
+    advancedPanel.hidden = !open;
+    advancedToggle.setAttribute('aria-expanded', String(open));
+    advancedToggle.textContent = open ? 'Hide advanced' : 'Advanced';
+    if (open) advancedPanel.scrollIntoView({ block:'nearest' });
+  });
+
+  const drift = GLCommon.makeDrift({
+    sensorAngle: { min: 5, max: 120, step: 3 },
+    sensorDist:  { min: 2, max: 60, step: 1.5 },
+    turnRate:    { min: 1, max: 60, step: 1.5 },
+    speed:       { min: 0.2, max: 4, step: 0.15 },
+    jitter:      { min: 0, max: 60, step: 2 },
+    deposit:     { min: 1, max: 100, step: 3 },
+    decay:       { min: 0, max: 15, step: 0.4 },
+    diffuse:     { min: 0, max: 100, step: 3 }
+  });
+  document.getElementById('driftToggle').addEventListener('change', e=>{
+    drift.enabled = e.target.checked;
+  });
+
+  // ---------- time of day (the shared "seasons" device) ----------
+  const seasons = GLCommon.makeSeasons({ hour: params.hour, cycleSeconds: params.cycleSeconds });
+
+  // ---------- day-in-one-image contact sheet ----------
+  // Mirrors the same enabled/neutral split step() uses for live rendering
+  // (below), so the strip never contradicts what is on screen. With Seasons
+  // on, the day keyframes already own the palette, so sampling them straight
+  // is exactly the live look at each hour. With Seasons off, the palette is
+  // the user's own manual choice and stays fixed at every sampled hour, same
+  // as live; only exposure/lift/tint/restless still vary, since those are the
+  // day-cycle device's own axes, not a second palette silently substituted in.
+  function dayLook(hour){
+    const look = seasons.sample(hour);
+    if (seasons.enabled) return look;
+    return Object.assign({}, look, { palA: params.palette, palB: params.palette, palMix: 0 });
+  }
+
+  // seasons.sample(hour) does not mutate the live hour, so this redraws the
+  // current trail field under each sampled hour without disturbing playback;
+  // the running loop's next frame overwrites the canvas with the live look.
+  GLCommon.setupContactSheet(gl, canvas, document.getElementById('daySheetBtn'),
+    (hour) => drawDisplay(dayLook(hour)), 'physarum', { n: 8 });
+
+  // Exposed for the headless visual-check probe (Tools/audio-claim-check),
+  // which cannot reach page-local closures otherwise: captures the same 8
+  // hours without triggering a download, and reports how many of the 28
+  // frame pairs actually differ.
+  window.__contactSheetCheck = function(n){
+    const hours = GLCommon.sampleDayHours(n || 8);
+    const { frames } = GLCommon.captureContactSheet(gl, canvas, (hour) => drawDisplay(dayLook(hour)), hours);
+    const { differing, total } = GLCommon.contactSheetDiffCount(frames);
+    return { hours: hours.length, differingPairs: differing, totalPairs: total };
+  };
+
+  const seasonsToggle = document.getElementById('seasonsToggle');
+  const structureToggle = document.getElementById('structureToggle');
+  const hourEl = document.getElementById('hour');
+  const hourLabel = document.getElementById('v_hour');
+  const seasonModeEl = document.getElementById('seasonMode');
+
+  function syncHourUI(){
+    params.hour = seasons.hour;
+    hourEl.value = seasons.hour;
+    hourLabel.textContent = seasons.formatHour() + (seasons.enabled ? ' · ' + seasons.sample().label : '');
+  }
+  hourEl.addEventListener('input', ()=>{
+    seasons.hour = parseFloat(hourEl.value);
+    params.hour = seasons.hour;
+    hourLabel.textContent = seasons.formatHour() + (seasons.enabled ? ' · ' + seasons.sample().label : '');
+  });
+  bindSlider('cycleSeconds','cycleSeconds', v=>v+'s');
+  document.getElementById('cycleSeconds').addEventListener('input', ()=>{
+    seasons.cycleSeconds = params.cycleSeconds;
+  });
+  seasonModeEl.addEventListener('change', ()=>{
+    seasons.mode = seasonModeEl.value;
+    params.seasonMode = seasons.mode;
+    hourEl.disabled = seasons.mode !== 'scrub';
+  });
+  seasonsToggle.addEventListener('change', ()=>{
+    seasons.enabled = seasonsToggle.checked;
+    params.seasons = seasons.enabled;
+    // The palette select is genuinely inert while the hour is choosing the
+    // palette, so say so in the UI rather than leaving a dead control.
+    paletteEl.disabled = seasons.enabled;
+    syncHourUI();
+  });
+  syncHourUI();
+
+  // ---------- solarization (shared control, from the helper script above) ----------
+  const solarize = GLCommon.wireSolarize(document.getElementById('solarizeSlot'));
+
+  // ---------- parameter explainers ----------
+  GLCommon.wireExplainers(document.getElementById('panel'), document.getElementById('explainToggle'));
+
+  // ---------- presets ----------
+  const presetStore = GLCommon.PresetStore('physarum');
+  const presetSelect = document.getElementById('presetSelect');
+  function refreshPresetSelect(){
+    const names = presetStore.list();
+    presetSelect.innerHTML = '<option value="">Saved presets</option>' +
+      names.map(n=>`<option value="${n}">${n}</option>`).join('');
+  }
+  refreshPresetSelect();
+
+  function applyFullParams(obj){
+    Object.keys(obj).forEach(key=>{
+      params[key] = obj[key];
+      if (sliderEls[key]){
+        sliderEls[key].value = obj[key];
+        sliderEls[key].dispatchEvent(new Event('input'));
+      }
+    });
+    if (obj.palette != null) paletteEl.value = String(obj.palette);
+    if (obj.posterize != null) posterizeEl.checked = !!obj.posterize;
+    if (obj.agentCountStep != null){ agentCountEl.value = obj.agentCountStep; syncAgentLabel(); }
+    if (obj.multiSpecies != null) multiSpeciesToggle.checked = !!obj.multiSpecies;
+    if (obj.seasonMode != null){ seasonModeEl.value = obj.seasonMode; seasons.mode = obj.seasonMode; }
+    if (obj.cycleSeconds != null) seasons.cycleSeconds = obj.cycleSeconds;
+    if (obj.hour != null) seasons.hour = obj.hour;
+    if (obj.seasons != null){
+      seasonsToggle.checked = !!obj.seasons;
+      seasons.enabled = !!obj.seasons;
+      paletteEl.disabled = seasons.enabled;
+    }
+    hourEl.disabled = seasons.mode !== 'scrub';
+    syncHourUI();
+    allocate();
+  }
+
+  document.getElementById('presetSaveBtn').addEventListener('click', ()=>{
+    const name = document.getElementById('presetName').value.trim();
+    if (!name) return;
+    presetStore.save(name, JSON.parse(JSON.stringify(params)));
+    refreshPresetSelect();
+    presetSelect.value = name;
+  });
+  document.getElementById('presetLoadBtn').addEventListener('click', ()=>{
+    const name = presetSelect.value;
+    if (!name) return;
+    const obj = presetStore.load(name);
+    if (obj) applyFullParams(obj);
+  });
+  document.getElementById('presetDeleteBtn').addEventListener('click', ()=>{
+    const name = presetSelect.value || document.getElementById('presetName').value.trim();
+    if (!name) return;
+    presetStore.remove(name);
+    refreshPresetSelect();
+  });
+  document.getElementById('presetExportBtn').addEventListener('click', ()=>{
+    const blob = new Blob([presetStore.exportJSON()], { type:'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'physarum-presets-' + Date.now() + '.json';
+    a.click();
+  });
+  document.getElementById('presetImportBtn').addEventListener('click', ()=>{
+    document.getElementById('presetImportFile').click();
+  });
+  document.getElementById('presetImportFile').addEventListener('change', (e)=>{
+    const file = e.target.files[0];
+    if (!file) return;
+    file.text().then(text=>{
+      presetStore.importJSON(text);
+      refreshPresetSelect();
+    }).catch(err=>console.error('Preset import failed:', err));
+  });
+
+  let resizeTimer = null;
+  window.addEventListener('resize', ()=>{
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(allocate, 300);
+  });
+
+  allocate();
+
+  // Deterministic test hook, off unless ?test=1 is in the URL: exposes a
+  // small window.__physarumTest API so a headless caller can step the
+  // simulation synchronously (no requestAnimationFrame, which never fires in
+  // a hidden/offscreen pane) and read back exactly what is on screen. Built
+  // for a control check: compare this file at a fixed seed against an older
+  // copy, multi-species off.
+  //
+  // Only created when the URL parameter is present, so its mere existence
+  // never changes what the unseeded default page does; with the parameter
+  // present the one behaviour change is that this file does not call loop()
+  // itself below, so the caller controls every step instead of one step
+  // already having run by the time any test call happens.
+  if (TEST_MODE){
+    window.__physarumTest = {
+      seed: TEST_SEED,
+      // Advances the simulation exactly k steps (default 1) with no rAF
+      // involved, then leaves the result drawn on the canvas.
+      step(k){
+        const n = k || 1;
+        for (let i=0;i<n;i++) step();
+        return n;
+      },
+      // Top-down RGBA bytes of exactly what is on screen right now.
+      pixels(){
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        const w = canvas.width, h = canvas.height;
+        const raw = new Uint8Array(w*h*4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+        const topDown = new Uint8ClampedArray(w*h*4);
+        for (let y=0; y<h; y++){
+          topDown.set(raw.subarray(y*w*4, (y+1)*w*4), (h-1-y)*w*4);
+        }
+        return { width: w, height: h, data: topDown };
+      },
+      // FNV-1a over the same bytes pixels() returns, so a caller can compare
+      // two runs without shipping the whole buffer across a bridge.
+      hash(){
+        const { data } = this.pixels();
+        let h1 = 0x811c9dc5;
+        for (let i=0;i<data.length;i++){
+          h1 ^= data[i];
+          h1 = Math.imul(h1, 0x01000193);
+        }
+        return (h1 >>> 0).toString(16).padStart(8, '0');
+      },
+      reseed,
+      setParams: applyFullParams
+    };
+  } else {
+    loop();
+  }
+})();
+</script>
+
+</body>
+</html>
