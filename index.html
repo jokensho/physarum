@@ -1245,7 +1245,7 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
   const params = {
     sensorAngle: 35, sensorDist: 12, turnRate: 18, speed: 1.2, jitter: 4,
     deposit: 28, decay: 3.5, diffuse: 55, pointSize: 1.4,
-    agentCountStep: 6, preset: 'scatter', palette: 1,
+    agentCountStep: 6, preset: 'scatter', mode: 'classic', palette: 1,
     posterize: false, bands: 5,
     seasons: false, hour: 21, seasonMode: 'scrub', cycleSeconds: 60,
     multiSpecies: false, speciesRatio: 50, speciesMix: 0
@@ -1679,6 +1679,7 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
       });
       btn.classList.add('active');
       btn.setAttribute('aria-pressed', 'true');
+      params.mode = btn.dataset.mode;
       applyModePreset(btn.dataset.mode);
     });
   });
@@ -1856,6 +1857,20 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
     }
     hourEl.disabled = seasons.mode !== 'scrub';
     syncHourUI();
+    // Sync both preset button groups with the loaded state so the active
+    // class and aria-pressed cannot go stale after Load. A preset saved
+    // before the mode key existed carries no mode, so params.mode keeps its
+    // previous value and the mode highlight stays as it was.
+    document.querySelectorAll('.presetBtn[data-preset]').forEach(b=>{
+      const on = b.dataset.preset === params.preset;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    document.querySelectorAll('.modeBtn').forEach(b=>{
+      const on = b.dataset.mode === params.mode;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
     allocate();
   }
 
