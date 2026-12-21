@@ -67,6 +67,7 @@
   .row > *{flex:1;}
   .sectionLabel{
     font-size:10.5px;
+    font-weight:normal; /* the tag is a heading for navigation; the class keeps the old div look */
     text-transform:uppercase;
     letter-spacing:0.8px;
     opacity:0.55;
@@ -198,7 +199,7 @@
   <div class="toggleField"><input type="checkbox" id="explainToggle"><label for="explainToggle">Explain parameters</label></div>
   <div class="alwaysHint">Sensor distance, Decay rate and Diffuse amount stay at the top of the panel. Reset starts the agents over; it does not change any setting.</div>
 
-  <div class="sectionLabel">Look</div>
+  <h2 class="sectionLabel">Look</h2>
 
   <div class="field">
     <label>Mode preset</label>
@@ -208,7 +209,7 @@
     </div>
   </div>
 
-  <div class="sectionLabel">Sensing &amp; motion</div>
+  <h2 class="sectionLabel">Sensing &amp; motion</h2>
 
   <div class="field">
     <label for="sensorAngle">Sensor angle <span class="val" id="v_sensorAngle"></span></label>
@@ -231,7 +232,7 @@
     <div class="hint">Random wobble added to every turn. Breaks perfect symmetry; too much and agents stop following trail at all.</div>
   </div>
 
-  <div class="sectionLabel">Trail field</div>
+  <h2 class="sectionLabel">Trail field</h2>
 
   <div class="field">
     <label for="deposit">Deposit amount <span class="val" id="v_deposit"></span></label>
@@ -244,7 +245,7 @@
     <div class="hint">On-screen size of the glowing dot each agent deposits, before decay/diffuse blur it further.</div>
   </div>
 
-  <div class="sectionLabel">Population</div>
+  <h2 class="sectionLabel">Population</h2>
 
   <div class="field">
     <label for="agentCount">Agent count <span class="val" id="v_agentCount"></span></label>
@@ -260,7 +261,7 @@
     </div>
   </div>
 
-  <div class="sectionLabel">Species</div>
+  <h2 class="sectionLabel">Species</h2>
   <div class="toggleField"><input type="checkbox" id="multiSpeciesToggle"><label for="multiSpeciesToggle">Multi-species (two trail channels)</label></div>
   <div class="alwaysHint">Off by default, so every existing preset renders exactly as before. On, agents split into two channel-tagged groups that sense and deposit mostly their own trail, giving competing or cooperating colony patterns instead of one merged network.</div>
   <div class="field">
@@ -274,7 +275,7 @@
     <div class="hint">0 keeps each species sensing and depositing only its own channel (segregated colonies). Higher values blend in the other channel too, toward one shared field (cooperating).</div>
   </div>
 
-  <div class="sectionLabel">Appearance</div>
+  <h2 class="sectionLabel">Appearance</h2>
 
   <div class="field">
     <label for="palette">Palette</label>
@@ -299,7 +300,7 @@
 
   <div id="solarizeSlot"></div>
 
-  <div class="sectionLabel">Time of day</div>
+  <h2 class="sectionLabel">Time of day</h2>
   <div class="toggleField"><input type="checkbox" id="seasonsToggle"><label for="seasonsToggle">Seasons (the look tracks the hour)</label></div>
   <div class="alwaysHint">A far slower drift than the chance mode below, and a deliberate one rather than a random one. Palette, exposure, the ground's own light and a warm/cool tint interpolate across a whole day. While it is on it overrides the palette choice above.</div>
   <div class="field">
@@ -324,11 +325,11 @@
   <div class="toggleField"><input type="checkbox" id="structureToggle" checked><label for="structureToggle">Structure follows the hour too</label></div>
   <div class="alwaysHint">Also drives decay and diffuse from one "restless" curve: the network churns at midday and settles to tight, long-lived veins overnight. Like the chance mode, this moves the real sliders, so they stay wherever the hour left them when it is switched off.</div>
 
-  <div class="sectionLabel">Playback &amp; chance</div>
+  <h2 class="sectionLabel">Playback &amp; chance</h2>
   <div class="toggleField"><input type="checkbox" id="driftToggle"><label for="driftToggle">Drift (parameters wander on their own)</label></div>
   <div class="alwaysHint">Removes the conscious editor: sensing, motion, and trail parameters slowly wander within sane bounds on their own instead of staying exactly where you set them. See the AI-as-surrealist note for the idea this borrows from.</div>
 
-  <div class="sectionLabel">Presets</div>
+  <h2 class="sectionLabel">Presets</h2>
   <input type="text" id="presetName" placeholder="Preset name">
   <div class="row">
     <button id="presetSaveBtn" class="presetBtn">Save</button>
@@ -344,7 +345,7 @@
   </div>
   <input type="file" id="presetImportFile" accept="application/json" style="display:none;">
 
-  <div class="sectionLabel">Output</div>
+  <h2 class="sectionLabel">Output</h2>
   <button id="daySheetBtn">Day in one image (PNG)</button>
   <div class="alwaysHint">Save image, Start capture and Stop capture are in the main controls. Capture records the canvas straight out of the tab into a WebM, for a long non-looping ambient clip rather than a live GPU wallpaper.</div>
 
@@ -982,7 +983,7 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
     const amount0 = opts.amount != null ? opts.amount : 0.75;
     const thresh0 = opts.threshold != null ? opts.threshold : 0.55;
     slot.innerHTML =
-      '<div class="sectionLabel">Solarize</div>' +
+      '<h2 class="sectionLabel">Solarize</h2>' +
       '<div class="toggleField"><input type="checkbox" id="gcSolarizeOn"><label for="gcSolarizeOn">Solarize (Sabattier effect)</label></div>' +
       '<div class="alwaysHint">Reverses tone above a threshold instead of running it through the palette curve, so the brightest structure turns back down towards dark and leaves a hard light/dark boundary where it crosses. This is the Man Ray look, and it is a rendering pass rather than a palette.</div>' +
       '<div class="field"><label for="gcSolarizeAmount">Amount <span class="val" id="gcSolarizeAmountVal"></span></label>' +
