@@ -202,8 +202,8 @@
   <h2 class="sectionLabel">Look</h2>
 
   <div class="field">
-    <label>Mode preset</label>
-    <div class="row">
+    <label id="modePresetLabel">Mode preset</label>
+    <div class="row" role="group" aria-labelledby="modePresetLabel">
       <button class="presetBtn modeBtn active" id="modeClassic" data-mode="classic" aria-pressed="true">Classic veins</button>
       <button class="presetBtn modeBtn" id="modeFirefly" data-mode="firefly" aria-pressed="false">Firefly glow</button>
     </div>
@@ -253,8 +253,8 @@
     <div class="hint">How many agents are simulated. More agents = denser networks and heavier GPU load, not more "intelligence". The per-agent rule never changes.</div>
   </div>
   <div class="field">
-    <label>Starting distribution</label>
-    <div class="row">
+    <label id="distributionLabel">Starting distribution</label>
+    <div class="row" role="group" aria-labelledby="distributionLabel">
       <button class="presetBtn active" data-preset="scatter" aria-pressed="true">Scatter</button>
       <button class="presetBtn" data-preset="ring" aria-pressed="false">Ring</button>
       <button class="presetBtn" data-preset="grid" aria-pressed="false">Grid</button>
