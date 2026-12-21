@@ -204,8 +204,8 @@
   <div class="field">
     <label>Mode preset</label>
     <div class="row">
-      <button class="presetBtn modeBtn active" id="modeClassic" data-mode="classic">Classic veins</button>
-      <button class="presetBtn modeBtn" id="modeFirefly" data-mode="firefly">Firefly glow</button>
+      <button class="presetBtn modeBtn active" id="modeClassic" data-mode="classic" aria-pressed="true">Classic veins</button>
+      <button class="presetBtn modeBtn" id="modeFirefly" data-mode="firefly" aria-pressed="false">Firefly glow</button>
     </div>
   </div>
 
@@ -255,9 +255,9 @@
   <div class="field">
     <label>Starting distribution</label>
     <div class="row">
-      <button class="presetBtn active" data-preset="scatter">Scatter</button>
-      <button class="presetBtn" data-preset="ring">Ring</button>
-      <button class="presetBtn" data-preset="grid">Grid</button>
+      <button class="presetBtn active" data-preset="scatter" aria-pressed="true">Scatter</button>
+      <button class="presetBtn" data-preset="ring" aria-pressed="false">Ring</button>
+      <button class="presetBtn" data-preset="grid" aria-pressed="false">Grid</button>
     </div>
   </div>
 
@@ -330,7 +330,7 @@
   <div class="alwaysHint">Removes the conscious editor: sensing, motion, and trail parameters slowly wander within sane bounds on their own instead of staying exactly where you set them. See the AI-as-surrealist note for the idea this borrows from.</div>
 
   <h2 class="sectionLabel">Presets</h2>
-  <input type="text" id="presetName" placeholder="Preset name">
+  <input type="text" id="presetName" aria-label="Preset name" placeholder="Preset name">
   <div class="row">
     <button id="presetSaveBtn" class="presetBtn">Save</button>
     <button id="presetDeleteBtn" class="presetBtn">Delete</button>
@@ -1631,10 +1631,21 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
   });
   syncAgentLabel();
 
-  document.querySelectorAll('.presetBtn:not(.modeBtn)').forEach(btn=>{
+  // Starting-distribution toggle, scoped to the buttons that carry data-preset.
+  // The older '.presetBtn:not(.modeBtn)' selector also caught the Save, Delete,
+  // Load, Export and Import buttons, so clicking one of those deselected the
+  // distribution, set params.preset to undefined and reseeded (a Save click also
+  // dropped the distribution from the saved preset JSON). Scoping the handler
+  // stops that: action buttons now run only their own handlers. aria-pressed
+  // mirrors the active class so screen readers announce the selected option.
+  document.querySelectorAll('.presetBtn[data-preset]').forEach(btn=>{
     btn.addEventListener('click', ()=>{
-      document.querySelectorAll('.presetBtn:not(.modeBtn)').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.presetBtn[data-preset]').forEach(b=>{
+        b.classList.remove('active');
+        b.setAttribute('aria-pressed', 'false');
+      });
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
       params.preset = btn.dataset.preset;
       reseed();
     });
@@ -1662,8 +1673,12 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
   }
   document.querySelectorAll('.modeBtn').forEach(btn=>{
     btn.addEventListener('click', ()=>{
-      document.querySelectorAll('.modeBtn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.modeBtn').forEach(b=>{
+        b.classList.remove('active');
+        b.setAttribute('aria-pressed', 'false');
+      });
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
       applyModePreset(btn.dataset.mode);
     });
   });
