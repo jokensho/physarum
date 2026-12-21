@@ -211,22 +211,22 @@
   <div class="sectionLabel">Sensing &amp; motion</div>
 
   <div class="field">
-    <label>Sensor angle <span class="val" id="v_sensorAngle"></span></label>
+    <label for="sensorAngle">Sensor angle <span class="val" id="v_sensorAngle"></span></label>
     <input type="range" id="sensorAngle" min="5" max="120" step="1" value="35">
     <div class="hint">Angle off straight-ahead for the two side sensors. Wide angles turn faster toward nearby trail; narrow angles favor long straight runs.</div>
   </div>
   <div class="field">
-    <label>Turn rate <span class="val" id="v_turnRate"></span></label>
+    <label for="turnRate">Turn rate <span class="val" id="v_turnRate"></span></label>
     <input type="range" id="turnRate" min="1" max="60" step="1" value="18">
     <div class="hint">How sharply an agent turns toward whichever sensor sees the strongest trail.</div>
   </div>
   <div class="field">
-    <label>Speed <span class="val" id="v_speed"></span></label>
+    <label for="speed">Speed <span class="val" id="v_speed"></span></label>
     <input type="range" id="speed" min="0.2" max="4" step="0.1" value="1.2">
     <div class="hint">Distance moved forward each simulation step.</div>
   </div>
   <div class="field">
-    <label>Jitter <span class="val" id="v_jitter"></span></label>
+    <label for="jitter">Jitter <span class="val" id="v_jitter"></span></label>
     <input type="range" id="jitter" min="0" max="60" step="1" value="4">
     <div class="hint">Random wobble added to every turn. Breaks perfect symmetry; too much and agents stop following trail at all.</div>
   </div>
@@ -234,12 +234,12 @@
   <div class="sectionLabel">Trail field</div>
 
   <div class="field">
-    <label>Deposit amount <span class="val" id="v_deposit"></span></label>
+    <label for="deposit">Deposit amount <span class="val" id="v_deposit"></span></label>
     <input type="range" id="deposit" min="1" max="100" step="1" value="28">
     <div class="hint">How much trail each agent leaves behind at its new position every step.</div>
   </div>
   <div class="field">
-    <label>Point size <span class="val" id="v_pointSize"></span></label>
+    <label for="pointSize">Point size <span class="val" id="v_pointSize"></span></label>
     <input type="range" id="pointSize" min="0.6" max="5" step="0.1" value="1.4">
     <div class="hint">On-screen size of the glowing dot each agent deposits, before decay/diffuse blur it further.</div>
   </div>
@@ -247,7 +247,7 @@
   <div class="sectionLabel">Population</div>
 
   <div class="field">
-    <label>Agent count <span class="val" id="v_agentCount"></span></label>
+    <label for="agentCount">Agent count <span class="val" id="v_agentCount"></span></label>
     <input type="range" id="agentCount" min="1" max="9" step="1" value="6">
     <div class="hint">How many agents are simulated. More agents = denser networks and heavier GPU load, not more "intelligence". The per-agent rule never changes.</div>
   </div>
@@ -264,12 +264,12 @@
   <div class="toggleField"><input type="checkbox" id="multiSpeciesToggle"><label for="multiSpeciesToggle">Multi-species (two trail channels)</label></div>
   <div class="alwaysHint">Off by default, so every existing preset renders exactly as before. On, agents split into two channel-tagged groups that sense and deposit mostly their own trail, giving competing or cooperating colony patterns instead of one merged network.</div>
   <div class="field">
-    <label>Species ratio <span class="val" id="v_speciesRatio"></span></label>
+    <label for="speciesRatio">Species ratio <span class="val" id="v_speciesRatio"></span></label>
     <input type="range" id="speciesRatio" min="0" max="100" step="1" value="50">
     <div class="hint">Share of agents in species B versus species A, set at reseed.</div>
   </div>
   <div class="field">
-    <label>Species mix <span class="val" id="v_speciesMix"></span></label>
+    <label for="speciesMix">Species mix <span class="val" id="v_speciesMix"></span></label>
     <input type="range" id="speciesMix" min="0" max="100" step="1" value="0">
     <div class="hint">0 keeps each species sensing and depositing only its own channel (segregated colonies). Higher values blend in the other channel too, toward one shared field (cooperating).</div>
   </div>
@@ -277,7 +277,7 @@
   <div class="sectionLabel">Appearance</div>
 
   <div class="field">
-    <label>Palette</label>
+    <label for="palette">Palette</label>
     <select id="palette">
       <option value="0">Bioluminescent (cyan/magenta)</option>
       <option value="1" selected>Ember (black/orange/white)</option>
@@ -292,7 +292,7 @@
     <label><input type="checkbox" id="posterize" style="width:auto; margin-right:6px;">Posterize (flat color regions)</label>
   </div>
   <div class="field">
-    <label>Bands <span class="val" id="v_bands"></span></label>
+    <label for="bands">Bands <span class="val" id="v_bands"></span></label>
     <input type="range" id="bands" min="2" max="10" step="1" value="5">
     <div class="hint">Number of flat color steps used when posterize is on, instead of a smooth gradient.</div>
   </div>
@@ -303,12 +303,12 @@
   <div class="toggleField"><input type="checkbox" id="seasonsToggle"><label for="seasonsToggle">Seasons (the look tracks the hour)</label></div>
   <div class="alwaysHint">A far slower drift than the chance mode below, and a deliberate one rather than a random one. Palette, exposure, the ground's own light and a warm/cool tint interpolate across a whole day. While it is on it overrides the palette choice above.</div>
   <div class="field">
-    <label>Clock <span class="val" id="v_hour"></span></label>
+    <label for="hour">Clock <span class="val" id="v_hour"></span></label>
     <input type="range" id="hour" min="0" max="23.95" step="0.05" value="21">
     <div class="hint">Scrub a whole day in a couple of seconds. This is the point of exposing the clock as a parameter: an effect that takes hours to show itself is otherwise untestable.</div>
   </div>
   <div class="field">
-    <label>Clock source</label>
+    <label for="seasonMode">Clock source</label>
     <select id="seasonMode">
       <option value="scrub" selected>Scrub (this slider)</option>
       <option value="cycle">Cycle (a whole day, fast)</option>
@@ -317,7 +317,7 @@
     <div class="hint">Scrub for tuning, Cycle to watch the transitions run, system clock for the always-on ambient case this was built for.</div>
   </div>
   <div class="field">
-    <label>Day length <span class="val" id="v_cycleSeconds"></span></label>
+    <label for="cycleSeconds">Day length <span class="val" id="v_cycleSeconds"></span></label>
     <input type="range" id="cycleSeconds" min="10" max="600" step="5" value="60">
     <div class="hint">Real seconds standing in for 24 hours, in Cycle mode only.</div>
   </div>
@@ -334,7 +334,7 @@
     <button id="presetSaveBtn" class="presetBtn">Save</button>
     <button id="presetDeleteBtn" class="presetBtn">Delete</button>
   </div>
-  <select id="presetSelect"><option value="">Saved presets</option></select>
+  <select id="presetSelect" aria-label="Saved presets"><option value="">Saved presets</option></select>
   <div class="row">
     <button id="presetLoadBtn" class="presetBtn">Load</button>
   </div>
@@ -985,10 +985,10 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
       '<div class="sectionLabel">Solarize</div>' +
       '<div class="toggleField"><input type="checkbox" id="gcSolarizeOn"><label for="gcSolarizeOn">Solarize (Sabattier effect)</label></div>' +
       '<div class="alwaysHint">Reverses tone above a threshold instead of running it through the palette curve, so the brightest structure turns back down towards dark and leaves a hard light/dark boundary where it crosses. This is the Man Ray look, and it is a rendering pass rather than a palette.</div>' +
-      '<div class="field"><label>Amount <span class="val" id="gcSolarizeAmountVal"></span></label>' +
+      '<div class="field"><label for="gcSolarizeAmount">Amount <span class="val" id="gcSolarizeAmountVal"></span></label>' +
       '<input type="range" id="gcSolarizeAmount" min="0" max="1" step="0.01" value="' + amount0 + '">' +
       '<div class="hint">How complete the reversal is. Partial values keep some of the original tone and give a softer edge.</div></div>' +
-      '<div class="field"><label>Threshold <span class="val" id="gcSolarizeThreshVal"></span></label>' +
+      '<div class="field"><label for="gcSolarizeThresh">Threshold <span class="val" id="gcSolarizeThreshVal"></span></label>' +
       '<input type="range" id="gcSolarizeThresh" min="0.05" max="0.95" step="0.01" value="' + thresh0 + '">' +
       '<div class="hint">Where the reversal starts. Low thresholds flip most of the image; high ones touch only the densest cores.</div></div>';
 
