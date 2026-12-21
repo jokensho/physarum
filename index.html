@@ -938,7 +938,12 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
     apply();
     if (opts.onChange) opts.onChange(paused);
     return {
-      get paused() { return paused; }
+      get paused() { return paused; },
+      set paused(v) {
+        paused = !!v;
+        apply();
+        if (opts.onChange) opts.onChange(paused);
+      }
     };
   }
 
@@ -1719,11 +1724,21 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
   // full motion when the visitor's system asks for reduced motion. The button
   // reads Resume, and the init below draws one frame so the canvas shows the
   // seeded state rather than an empty rectangle.
-  const startPaused = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const startPaused = !!(motionQuery && motionQuery.matches);
   const pauser = GLCommon.setupPause(pauseBtnEl, {
     startPaused: startPaused,
     onChange: (isPaused)=> pauseBtnEl.setAttribute('aria-pressed', String(isPaused))
   });
+  // Honour the preference when it changes during the visit too: turning
+  // reduced motion on pauses a running simulation. Turning it off leaves the
+  // simulation paused, so motion never restarts without an explicit Resume
+  // press. Skipped under ?test=1, where the caller drives every step.
+  if (motionQuery && !TEST_MODE){
+    motionQuery.addEventListener('change', (e)=>{
+      if (e.matches && !pauser.paused) pauser.paused = true;
+    });
+  }
 
   // ---------- simple mode: the Advanced disclosure (display only, never touches the simulation) ----------
   const advancedToggle = document.getElementById('advancedToggle');
