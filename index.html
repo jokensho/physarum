@@ -925,7 +925,7 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
   // ---------- pause/resume ----------
   function setupPause(btn, opts) {
     opts = opts || {};
-    let paused = false;
+    let paused = !!opts.startPaused;
     function apply() {
       btn.textContent = paused ? (opts.resumeLabel || 'Resume') : (opts.pauseLabel || 'Pause');
       btn.classList.toggle('active', paused);
@@ -936,6 +936,7 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
       if (opts.onChange) opts.onChange(paused);
     });
     apply();
+    if (opts.onChange) opts.onChange(paused);
     return {
       get paused() { return paused; }
     };
@@ -1698,7 +1699,13 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
 
   // ---------- playback & chance ----------
   const pauseBtnEl = document.getElementById('pauseBtn');
+  // Respect prefers-reduced-motion: start paused instead of autostarting at
+  // full motion when the visitor's system asks for reduced motion. The button
+  // reads Resume, and the init below draws one frame so the canvas shows the
+  // seeded state rather than an empty rectangle.
+  const startPaused = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const pauser = GLCommon.setupPause(pauseBtnEl, {
+    startPaused: startPaused,
     onChange: (isPaused)=> pauseBtnEl.setAttribute('aria-pressed', String(isPaused))
   });
 
@@ -1932,6 +1939,9 @@ vec3 gc_compareDivider(vec3 col, vec2 uv, vec3 dividerColor){
       setParams: applyFullParams
     };
   } else {
+    // A paused start still draws one frame, so the canvas shows the seeded
+    // initial state instead of an empty rectangle until Resume is pressed.
+    if (pauser.paused) step();
     loop();
   }
 })();
